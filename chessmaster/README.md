@@ -1,8 +1,10 @@
-# The Chessmaster: crash fix
+# The Chessmaster: crash and repetition fixes
 
 A patch for The Chessmaster (Game Boy) that fixes two bugs that crash or freeze
-the game while the computer is thinking. Both show up in long searches, such as
-the Infinite level with Force Move.
+the game while the computer is thinking, and makes the threefold repetition
+draw follow FIDE's rule. The crashes show up in long searches, such as the
+Infinite level with Force Move. The stock game announces repetition draws in
+positions that were not repeated, and then ends the game.
 
 - Game: The Chessmaster (USA) (Rev 1), 64 KB, MBC1
 - Stock md5: `6b6d4a25d3c1e2890b22271c44e62dbf`
@@ -10,7 +12,12 @@ the Infinite level with Force Move.
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `Chessmaster-crashfix.ips` | Fixes the thinking clock that writes over the computer's search, and the root move order that sends the search into an illegal line. The ROM stays 64 KB, and the header is unchanged apart from the global checksum. | `56fccc534ecb8acde8c80a355066b841` |
+| `Chessmaster-fixes.ips` | Fixes the thinking clock that writes over the computer's search, and the root move order that sends the search into an illegal line. Announces a repetition draw only for a position repeated under FIDE's rule. The ROM stays 64 KB, and the header is unchanged apart from the global checksum. | `66fe56617d5a469c3ebd453c6810a0cc` |
+
+Versions:
+
+- v1.1: the repetition rule.
+- v1.0: the two crash fixes.
 
 ## The bugs
 
@@ -35,12 +42,25 @@ entry, so the old best move gets a line that belongs to another move. When that
 move comes up, the search plays the line, and the game crashes the same way.
 This one depends only on the position, so the same game crashes every time.
 
+**The repetition rule.** After each move the game shows "GAME IS A DRAW / 3
+REPETITION RULE" when the position has now occurred three times, and the game
+is over. It compares only where the pieces stand. So it ends games where the
+same placement came back with the other side to move, or after a king or rook
+had moved and lost its castling rights. FIDE counts those as different
+positions. It also misses real repetitions: it never counts the starting
+position or the position right after a pawn move, it treats the two knights of
+a side as different pieces, and it can announce a draw when a piece is picked
+up and put back.
+
 ## What the patch changes
 
 | Where | Stock | Patched |
 |---|---|---|
 | Thinking clock, bank 0 `$26EB` (14 bytes) | `ld a,($D02D)` `and $08` `jr z,+2` `ld a,$02` `ld c,a` `ld hl,$D585` `add hl,bc` | `ld a,($D02D)` `and $08` `jr nz,+0` `rrca` `rrca` `add a,$85` `ld l,a` `ld h,$D5` |
 | Each search iteration, bank 2 `$41B7` | `call $41F7`, which loads the principal variation as the first line | `call fix_root_order`, which puts the variation's move first in the root list and then jumps to `$41F7` |
+| Repetition scan, bank 0 `$1BDC` and `$246B`-`$24C8` | packs the board and counts matching placements since the last capture or pawn move | the new scan, below |
+| Calls to the history clear `$2265` at `$0188`, `$0E04` and `$0FC9`, and to the count reset `$2254` at `$1458` and `$1693` | power-on, a board set up or loaded, New Game, Takeback, a pawn move | the same calls, which also mark the position as the start of the count |
+| The count reset, bank 0 `$225A` and `$225D` | clears the stored positions from `$C900` | clears from `$C8FF`, one byte more, which holds the scan's state |
 | Header `$014E`-`$014F` | global checksum | repaired |
 
 The new clock code forms the address from A alone, so it reaches only the two
@@ -53,9 +73,31 @@ variation's first move and moves it to the front of the list, shifting the
 entries before it up one, as the search's own reorder does. When the two
 already agree, which is almost always, it changes nothing, and it costs a few
 hundred cycles once per iteration. It keeps every register but A and the flags,
-which `$41F7` sets itself. It sits in bank 0 at `$0070`, in the run of unused
-`$FF` and `$00` bytes between the interrupt vectors and the header
-(`$006A`-`$00FF`), which the game never runs or reads.
+which `$41F7` sets itself.
+
+The new repetition scan still stores one position per move since the last
+capture or pawn move and counts the stored positions that match. A position
+matches an earlier one only when:
+
+- the pieces stand on the same squares, with the two knights of a side counted
+  as the same piece;
+- the same side is to move;
+- no castling right was lost between the two;
+- the earlier one could not capture en passant: it does not follow a pawn's
+  two-square step with an enemy pawn beside it.
+
+It also counts the position the count starts from: the start of a game, the
+position after Takeback, a board set up or loaded, and the position after a
+pawn move (with its promotion, if any). A piece picked up and put back is not
+a move and is not counted. The fifty-move announcement is unchanged.
+
+The new code sits in bytes the game never runs or reads: the unused RST vectors
+`$08` to `$30` (`$000C`-`$0037`), the gap between the interrupt vectors and the
+header (`$006A`-`$00FF`), the stock scan's own space, and the end of bank 2 after
+its last routine (`$7F9D`-`$7FD4`). The en passant test is in bank 2; the scan
+maps that bank for it and then maps back the bank the game had. Its two bytes
+of state are the last two of the 32 bytes the stock scan used to pack a
+position.
 
 ## Applying it
 
@@ -67,11 +109,11 @@ a new name. The patch only applies to the stock md5 above.
 Python 3 only:
 
 ```
-python3 patch.py "Chessmaster, The (USA) (Rev 1).gb" -o "Chessmaster, The (USA) (Rev 1) [Crash fix patch by thisJUSTin816 v1.0].gb" --ips Chessmaster-crashfix.ips
+python3 patch.py "Chessmaster, The (USA) (Rev 1).gb" -o "Chessmaster, The (USA) (Rev 1) [Crash and repetition fix by thisJUSTin816 v1.1].gb" --ips Chessmaster-fixes.ips
 ```
 
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
-replaces and that the space the routine goes into is unused, and rebuilds the
+replaces and that the space the new code goes into is unused, and rebuilds the
 same IPS. The fixes are in `cmfix.asm`, assembled by
 [`common/asm.py`](../common/asm.py).
 
@@ -83,13 +125,16 @@ input. All of it passes.
 
 - **Footprint.** The patched ROM is exactly what `patch.py` builds, and the
   committed IPS turns stock into it when applied by a separate IPS reader. All
-  89 bytes that differ from stock are the clock block, the routine, its call
-  and the global checksum.
-- **Filler.** Filling `$006A`-`$00FF` with an invalid opcode changes none of
-  3614 frames of menus, move entry and thinking, nor the computer's reply. The
-  control, breaking the VBlank vector, changes them.
+  378 bytes that differ from stock are the patch's own code, calls and operands,
+  and the global checksum. `patch.py` refuses the patched ROM and a stock ROM with
+  one byte changed.
+- **Unused bytes.** Filling every range the new code goes into with an invalid
+  opcode changes none of 3614 frames of menus, move entry and thinking, nor the
+  computer's reply. The control, breaking the VBlank vector, changes them. The
+  game copies `$7FC0`-`$7FFF` of the mapped bank to VRAM as tiles; in every check
+  that copy ran from bank 1.
 - **The thinking clock.** With B forced to 2 at a tick, the stock game adds one
-  to `$D785`, and the patched game advances its clock and leaves `$D785` alone.
+  to `$D787`, and the patched game advances its clock and leaves `$D787` alone.
   With B zero at every tick of 1800 frames of thinking, a build with only the new
   clock block matches stock in every frame's work RAM, so it does the same
   thing in the same cycles.
@@ -97,11 +142,21 @@ input. All of it passes.
   while thinking about the last position on Infinite. The patched game thinks
   for the full 3600 frames, Force Move gives a legal move, and the routine has
   reordered the root list.
+- **The repetition rule.** Twelve move sequences, entered in two-player mode,
+  check each part of the rule: a knight shuffle back to the start, a repetition
+  that starts after a pawn move, placements that come back with the other side
+  to move, lost castling rights, a rook triangle, en passant possible and not
+  possible, knights that change places, a rook that leaves its corner and comes
+  back, play after castling, play after a promotion, and a bishop triangle with
+  a knight picked up and put back before every move. python-chess says where
+  FIDE's threefold falls. The patched game announces the draw on exactly that
+  move in all twelve, and nowhere else. The stock game announces it somewhere
+  else in eight of the first eleven, and on a put-back in the last.
 - **Normal play.** The Settings menu shows the same levels, a timed level
   answers four moves the same as stock, and two-player entry, handing a side to
   the computer and Force Move on Infinite all work.
 
-The patch was also played against another engine in a match harness on
+The v1.0 patch was also played against another engine in a match harness on
 Infinite, with Force Move after 3600 frames a move. Three games that crashed or
 froze on the stock ROM (two from the clock, one from the root order) complete
 on the patched ROM, with the same moves as a stock run with the clock fixed
@@ -109,7 +164,25 @@ from outside. A 16-game match completed every game, with the same moves as
 that run. Over its 834 computer moves, B was nonzero at 113 ticks, and every
 tick of the patched clock wrote to one of the two clocks.
 
+The v1.1 patch was played against the same engine in the same harness: 32
+fresh games, 16 with Force Move at 600 frames and 16 at 2700. Every game
+completed, with no draw announced by the game and no move it failed to make.
+Two games that ended on v1.0 with a repetition announcement FIDE rejects go on
+past it on v1.1: one replays move for move and ends in a real threefold, and
+the other, entered move for move up to that point, ends under the fifty-move
+rule.
+
 The emulator is not the cause. SameBoy 1.0.5, started from the same machine
 state as PyBoy, runs the same search and crashes on the same frame.
+
+Known limits of the repetition rule:
+
+- An en passant capture that is possible but illegal, because the capturing
+  pawn is pinned or the king stays in check, still makes the position count as
+  different. FIDE counts it as the same, so the game can announce such a draw
+  later than FIDE allows, never earlier.
+- Takeback clears the game's move history, so positions from before it are not
+  counted again.
+- A pawn picked up and put back restarts the count, as in the stock game.
 
 Not tested on a console or flash cart.

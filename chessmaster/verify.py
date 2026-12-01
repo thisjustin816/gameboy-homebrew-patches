@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check The Chessmaster crash fix in emulation.
+"""Check The Chessmaster crash and repetition fixes in emulation.
 
 usage: verify.py STOCK.gb PATCHED.gb
 
@@ -41,6 +41,30 @@ REORDER_GAME = (
     "b2a3 c4c3 c2a4 f6f1 a4b3").split()
 OPENING = "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5".split()
 OUT_OF_BOOK = "a2a4 h7h5 b2b4 g7g5 c2c4".split()
+# Sequences entered in two-player mode from the start. python-chess says where FIDE's threefold falls; the patched
+# ROM must announce the draw on exactly that move, and nowhere else.
+REPETITIONS = {
+    "knights": "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8 g1f3",
+    "after a pawn move": "e2e4 e7e5 g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8 g1f3 g8f6",
+    "side to move": "e2e4 e7e5 g1f3 b8c6 f1e2 c6b8 e2d3 b8c6 d3f1 c6b8 f1e2 b8c6 e2f1",
+    "castling rights": "e2e4 e7e5 g1f3 g8f6 e1e2 e8e7 e2e1 e7e8 f3g1 f6g8 g1f3 g8f6 f3g1",
+    "rook triangle": "h2h4 h7h5 h1h3 h8h6 h3h2 h6h8 h2h1 h8h6 h1h3 h6h8 h3h1 h8h6",
+    "en passant possible": "e2e4 a7a6 e4e5 d7d5" + " g1f3 g8f6 f3g1 f6g8" * 3,
+    "en passant not possible": "e2e4 a7a6 e4e5 h7h5" + " g1f3 g8f6 f3g1 f6g8" * 3,
+    "knights changed places": "d2d4 d7d5 e2e3 e7e6"
+                              + " b1d2 g8f6 g1e2 f6g8 d2f3 g8f6 e2c3 f6g8 f3g1 g8f6 c3b1 f6g8" * 3,
+    "rook out and back": "e2e4 e7e5 g1f3 g8f6 h1g1 h8g8 g1h1 g8h8" + " f3g1 f6g8 g1f3 g8f6" * 3,
+    "after castling": "e2e4 e7e5 g1f3 g8f6 f1c4 f8c5 e1g1 e8g8" + " g1h1 g8h8 h1g1 h8g8" * 3,
+    "after a promotion": "a2a4 b7b5 a4b5 a7a6 b5a6 h7h6 a6a7 h6h5 a7b8q" + " g8f6 b8b7 f6g8 b7b8" * 2,
+}
+# Picking a piece up and putting it back is not a move. Before each move of this sequence, the side to move
+# picks up a knight that stays at home (b1 for White, g8 for Black) and puts it back. White's bishop goes round
+# a triangle while Black's knight goes back and forth, so each placement comes back with the other side to move.
+PUT_BACK = ("bishop triangle, with put-backs",
+            "e2e4 e7e5 g1f3 b8c6 " + " ".join(f"{b} {n}" for b, n in zip(["f1e2", "e2d3", "d3f1"] * 5, ["c6b8", "b8c6"] * 8)),
+            {True: "b1", False: "g8"})
+DRAW_TEXT = "GAME IS A DRAW"
+TILE_COPY = 0x23AA                      # copies $7FC0-$7FFF of the mapped bank to VRAM as tiles
 failures = []
 
 
@@ -131,7 +155,19 @@ class Game:
                     break
                 self.press(pos if delta > 0 else neg, abs(delta), 3)
 
-    def human(self, uci):
+    def announced(self):
+        return any(self.line(row) == DRAW_TEXT for row in range(6, 12))
+
+    def put_back(self, square):
+        """Pick up the piece on square and put it back. True if the game announces a draw."""
+        self.cursor(chess.parse_square(square))
+        self.press("a", after=20)
+        self.press("a")
+        self.tick(120)
+        return self.announced()
+
+    def human(self, uci, claim_ok=False):
+        """Enter a move. With claim_ok, returns True when the game announces a draw instead of showing it."""
         move = chess.Move.from_uci(uci)
         assert move in self.board.legal_moves, (self.board.fen(), uci)
         self.cursor(move.from_square)
@@ -149,8 +185,11 @@ class Game:
                 break
             self.tick()
         else:
+            if claim_ok and self.announced():
+                return True
             raise AssertionError(("move not shown", uci))
         self.tick(20)
+        return False
 
     def one_player(self, computer_white):
         """Hand the side to move to the computer, as the menus do; it starts thinking if it is to move."""
@@ -213,20 +252,31 @@ def footprint(stock, patched):
     check(hashlib.md5(s).hexdigest() in P.ROM_PROFILES, "the stock ROM is the release the patch is made for")
     check(P.patch(s, verbose=False) == p, "the patched ROM is exactly what patch.py builds from the stock one")
     ips = P.make_ips(s, p)
-    committed = open(os.path.join(P.HERE, "Chessmaster-crashfix.ips"), "rb").read()
+    committed = open(os.path.join(P.HERE, P.IPS_NAME), "rb").read()
     check(ips == committed and apply_ips(s, committed) == p,
           f"the committed {len(committed)}-byte IPS is what patch.py writes, and it turns the stock ROM into the patched one")
-    tick, order, _ = P.assemble(PROFILE)
-    allowed = set(range(PROFILE["tick_org"], PROFILE["tick_org"] + len(tick)))
-    allowed |= set(range(PROFILE["order_org"], PROFILE["order_org"] + len(order)))
+    blocks, _ = P.assemble(PROFILE)
+    allowed = set()
+    for bank, at, code in blocks.values():
+        allowed |= set(range(P.file_offset(bank, at), P.file_offset(bank, at) + len(code)))
     for bank, address, _, _ in PROFILE["hooks"]:
         allowed |= set(range(P.file_offset(bank, address), P.file_offset(bank, address) + 3))
+    for address, old, _, _ in PROFILE["edits"]:
+        allowed |= set(range(address, address + len(old) // 2))
     allowed |= {0x14E, 0x14F}
     changed = [i for i in range(len(s)) if s[i] != p[i]]
     stray = [hex(i) for i in changed if i not in allowed]
-    check(len(p) == len(s) and s[0x100:0x14E] == p[0x100:0x14E] and P.global_checksum(p) == (p[0x14E] << 8 | p[0x14F]),
-          "same size, the header untouched, and the global checksum repaired")
+    check(len(p) == len(s) == 0x10000 and s[0x100:0x14E] == p[0x100:0x14E]
+          and P.global_checksum(p) == (p[0x14E] << 8 | p[0x14F]),
+          "64 KB as before, the header untouched, and the global checksum repaired")
     check(not stray, f"{len(changed)} stock bytes differ, all at the patch's own sites (stray: {stray[:5]})")
+    refused = []
+    for what, data in (("the patched ROM", p), ("a stock ROM with one byte changed", s[:0x200] + bytes([s[0x200] ^ 1]) + s[0x201:])):
+        try:
+            P.patch(data, verbose=False)
+        except SystemExit:
+            refused.append(what)
+    check(len(refused) == 2, f"patch.py refuses {' and '.join(refused)}")
 
 
 def session(rom, frames=600):
@@ -244,11 +294,12 @@ def session(rom, frames=600):
 
 
 def filler_unused(stock, tmp):
-    print("the filler the root order routine goes over")
+    print("the unused bytes the new code goes in")
     s = bytearray(open(stock, "rb").read())
-    lo, hi = PROFILE["order_padding"]
     filled = bytearray(s)
-    filled[lo:hi] = bytes([0xD3]) * (hi - lo)       # an invalid opcode: running it locks the CPU
+    for bank, lo, hi in PROFILE["padding"]:
+        f = P.file_offset(bank, lo)
+        filled[f:f + hi - lo] = bytes([0xD3]) * (hi - lo)   # an invalid opcode: running it locks the CPU
     control = bytearray(s)
     control[VBLANK_VECTOR] = 0xD9                   # reti: the VBlank handler never runs
     paths = {}
@@ -257,8 +308,9 @@ def filler_unused(stock, tmp):
         open(paths[name], "wb").write(bytes(data))
     ref, ref_move = session(stock)
     got, got_move = session(paths["filled"])
+    ranges = ", ".join(f"bank {b} ${lo:04X}-${hi - 1:04X}" for b, lo, hi in PROFILE["padding"])
     check(got == ref and got_move == ref_move,
-          f"filling ${lo:04X}-${hi - 1:04X} with $D3 changes none of {len(ref)} frames of menus, move entry and "
+          f"filling {ranges} with $D3 changes none of {len(ref)} frames of menus, move entry and "
           f"thinking, nor the reply ({ref_move})")
     try:
         ctl, _ = session(paths["control"])
@@ -316,9 +368,9 @@ def clock_tick(stock, patched):
 
     # With B zero, as at almost every tick, the stock and patched blocks must do the same thing in the same cycles.
     s = bytearray(open(stock, "rb").read())
-    tick, _, _ = P.assemble(PROFILE)
+    _, tick_org, tick = P.assemble(PROFILE)[0]["TICK_ORG"]
     tick_only = bytearray(s)
-    tick_only[PROFILE["tick_org"]:PROFILE["tick_org"] + len(tick)] = tick
+    tick_only[tick_org:tick_org + len(tick)] = tick
     runs = {}
     for name, data in (("stock", bytes(s)), ("tick only", bytes(tick_only))):
         path = os.path.join(tempfile.mkdtemp(), "rom.gb")
@@ -352,7 +404,7 @@ def root_order(stock, patched):
             def on_line(_):
                 if "first" in entry and g.pb.memory[C["ROOT_ORDER"]] != entry.pop("first"):
                     reorders.append(g.pb.frame_count)
-            g.pb.hook_register(0, PROFILE["order_org"], on_entry, None)
+            g.pb.hook_register(0, PROFILE["orgs"]["ORDER_ORG"][1], on_entry, None)
             g.pb.hook_register(2, C["ITER_LINE"], on_line, None)
         g.one_player(computer_white=False)
         move = g.reply(3600 + 1200, force_at=3600)
@@ -364,6 +416,53 @@ def root_order(stock, patched):
                   f"patched, it thinks for the full 3600 frames, Force Move gives {move}, and the routine "
                   f"put the right move first at {len(reorders)} iteration start(s)")
         g.stop()
+
+
+def fide_draw(moves):
+    """The index of the move that makes FIDE's threefold, by python-chess, or None."""
+    b = chess.Board()
+    for i, u in enumerate(moves):
+        b.push_uci(u)
+        if b.is_repetition(3):
+            return i
+    return None
+
+
+def announcement(rom, moves, banks, put_back=None):
+    """The index of the entered move on which the game announces a draw, or None. With put_back (a square for each
+    side), that side's piece is picked up and put back before each move, and an announcement then is ("put back", i)."""
+    g = Game(rom, level=1)
+    g.pb.hook_register(0, TILE_COPY, lambda _: banks.append(g.pb.memory[C["BANK_SHADOW"]]), None)
+    try:
+        for i, u in enumerate(moves):
+            if put_back and g.put_back(put_back[g.board.turn]):
+                return ("put back", i)
+            if g.human(u, claim_ok=True):
+                return i
+        return None
+    finally:
+        g.stop()
+
+
+def repetition(stock, patched):
+    print("the repetition rule")
+    banks = []
+    stock_wrong = 0
+    for label, text in REPETITIONS.items():
+        moves = text.split()
+        want = fide_draw(moves)
+        got = announcement(patched, moves, banks)
+        old = announcement(stock, moves, [])
+        stock_wrong += old != want
+        check(got == want, f"{label}: FIDE's threefold is at move {want}; patched {got}, stock {old}")
+    check(stock_wrong >= 5, f"control: the stock ROM announces somewhere else in {stock_wrong} of {len(REPETITIONS)}")
+    label, text, squares = PUT_BACK
+    moves = text.split()
+    want = fide_draw(moves)
+    got = announcement(patched, moves, banks, squares)
+    old = announcement(stock, moves, [], squares)
+    check(got == want, f"{label}: FIDE's threefold is at move {want}; patched {got}, stock {old}")
+    check(banks and set(banks) == {1}, f"the tile copy from $7FC0 ran {len(banks)} times, always from bank 1")
 
 
 def normal_play(stock, patched):
@@ -411,6 +510,7 @@ def main():
     filler_unused(stock, tmp)
     clock_tick(stock, patched)
     root_order(stock, patched)
+    repetition(stock, patched)
     normal_play(stock, patched)
     print()
     if failures:
