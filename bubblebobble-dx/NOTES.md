@@ -123,10 +123,10 @@ those games:
 | Part 1, losing, the bad ending and the title, 4 runs of 6,000 frames | The same |
 | Part 1, the 38 item effects, 600 frames each | The same |
 | Part 2, 80 stages, 300 frames each | Memory, sprites and video memory equal in every frame. The original slowed down in 264 of 24,000 frames, and this in none |
+| Part 2, title, menus, losing, four story scenes, and runs that clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77 through the ending | Memory, video memory, sound and save equal, apart from zeros written to volume registers. Until the title screen loads, video memory lacks the boot logo's tiles, which the menu clears |
 
 The same runs were searched for writes to video memory that the LCD ignored. Part 1 in the collection
-lost none. Part 2 fills some tiles past the end of VBlank in one transition between stages, in the
-original too. One byte of video memory differed there for 155 frames, and the picture stayed equal.
+lost none.
 
 "Memory" leaves out what has to differ: stacks, saved bank numbers, pointers to routines that moved,
 sprite tables and palettes.
