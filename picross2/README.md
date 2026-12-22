@@ -72,7 +72,7 @@ speaker has reviewed them.
 Picross rules, the extra-puzzle messages and all 20 stage-clear sequences, and
 compares the pixels of every changed message with the game's font. It chisels
 every letter of the five new phrases, and it draws all 36 changed captions on
-the reveal screen. It also checks that the other 174 captions are the same, and
+the reveal screen of one Easy Picross puzzle. It also checks that the other 174 captions are the same, and
 that the CONFIG screen differs only in that one line. Run with the unpatched
 translation in both places, the checks for changed text fail.
 
