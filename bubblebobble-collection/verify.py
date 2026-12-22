@@ -244,23 +244,24 @@ def queued_tiles(machine):
 
 
 def columns(roms, collection, _, args):
-    """Item effect 37 makes the original lose part of a tile column. The collection must lose none."""
+    """Item effect 37 makes Part 1 draw a full column of tiles late in VBlank. Every tile must reach video memory."""
     pair = start_part1(roms, collection, 4)
-    lost = [0, 0]
+    late = 0
     for frame, keys in zip(range(300), buttons(37)):
         if frame == 60:
             for machine in pair.machines:
                 machine.poke(0xC881, 37)
                 machine.poke(0xC880, machine.peek(0xC880) | 1)
         pair.step(keys, hook=1)
-        expected = [queued_tiles(machine) for machine in pair.machines]
+        tiles, line = queued_tiles(pair.port), pair.port.peek(0xFF44)
+        late += len(tiles) == 32 and line not in range(144, 148)
         pair.run()
-        for index, machine in enumerate(pair.machines):
-            video = machine.memory(VRAM)
-            lost[index] += sum(video[address - 0x8000] != tile for address, tile in expected[index].items())
-    if not lost[0] or lost[1]:
-        raise AssertionError(f"tiles lost: {lost[0]} in the original, {lost[1]} in the collection")
-    print(f"columns: {lost[0]} tiles lost in the original, none in the collection", flush=True)
+        video = pair.port.memory(VRAM)
+        if any(video[address - 0x8000] != tile for address, tile in tiles.items()) or len(pair.differences(VRAM, 0x2000)):
+            raise AssertionError(f"frame {frame}: tiles are missing")
+    if not late:
+        raise AssertionError("no column was drawn late, so this checked nothing")
+    print(f"columns: every tile drawn, with {late} full column{'s' * (late != 1)} drawn late", flush=True)
     pair.close()
 
 

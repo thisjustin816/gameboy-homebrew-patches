@@ -8,6 +8,13 @@ bank 0 unless a bank is named. The README covers what the patch changes.
 
 - The game doesn't tear. Its VBlank handler (`$0C6F`) writes SCX and SCY from
   HRAM `$FF94`/`$FF95` first thing.
+- The handler then calls the tile queue writer (`$0301`). The queue at `$DD00`
+  holds runs of a count, an address (low byte first) and that many tiles, and
+  ends with a count of 0. `$FF8E` is its length. In play, only this writer
+  changes the background map, up to 32 tiles a frame.
+- A full queue takes about 3 lines. When the handler starts late, the writer
+  runs into the picture and the LCD refuses the last tiles. Item effect 37 does
+  this. Set it with `$C881` = 37 and bit 0 of `$C880`.
 
 ## Rounds
 

@@ -5,7 +5,7 @@ runs at $4000 and a small host in the free part of $0000-$3FFF switches banks fo
 
 from collections import deque
 
-from tools import BANK, HERE, LENGTH, assemble
+from tools import BANK, LENGTH, assemble
 
 BASE = 0x40  # the game's banks 0-7 are ROM banks $40-$47
 FIXED_DATA_PHYS = 0x58  # its fixed bank again, unchanged, for code that is read as graphics
@@ -13,7 +13,7 @@ VBLANK = 0x4C6F  # its VBlank handler, in the copy of its fixed bank
 HOST_ORG = 0x1665
 HOST_LIMIT = 0x3E00
 SHADOW_6FD1 = 0x7E00
-MD5 = "b093fd9aa903453c1b30703738159a49"
+MD5 = "a1fa04fbb40b9a3f9843975266793efc"
 
 CALLS = {0xCD, 0xC4, 0xCC, 0xD4, 0xDC}
 JPS = {0xC3, 0xC2, 0xCA, 0xD2, 0xDA}
@@ -411,7 +411,8 @@ def attr_patches(v, out, sym):
     for pc in (0x228D, 0x229D):
         put(v, pc, bytes.fromhex("e6f0ee2002"), call("host_attr_flip") + bytes([0x18, 0]))
     u = lambda bank, pc: (BASE + bank) * BANK + pc - 0x4000
-    put(v, 0x0C7B, bytes.fromhex("cd80ff"), call("host_dma"))
+    for pc in (0x0C7B, 0x00D7):         # the VBlank handler, and the patch's code for late tile columns
+        put(v, pc, bytes.fromhex("cd80ff"), call("host_dma"))
     for pc in (0x171F,):
         put(v, pc, bytes.fromhex("f044fe91"), call("host_wait") + bytes(1))
     put(out, u(6, 0x4E18), bytes.fromhex("4f110ac1"), call("host_big_attr") + bytes(1))
@@ -1925,15 +1926,6 @@ def build(classic, bb1, work):
     v[0x3FD8] = 0x7F
     # Second object palette.
     attr_patches(v, out, sym)
-    # Tile columns that would run past the end of VBlank.
-    source = (HERE / "part1_columns.asm").read_text()
-    image, at = assemble(work, "part1_columns", source, defines={"HOST_DMA": f"${sym['host_dma']:04X}"})
-    code = image[at["columns"] : at["columns_end"]]
-    start = at["columns"] - 0x4000
-    assert set(v[start : start + len(code)]) == {0xFF}
-    v[start : start + len(code)] = code
-    assert bytes(v[0x0C78:0x0C7E]) == bytes.fromhex("cd0143cd") + sym["host_dma"].to_bytes(2, "little")
-    put16(v, 0x0C78, at["columns"])
     # End of the VBlank handler: EI / RETI becomes RST $10 / RETI.
     assert bytes(v[0x0CB8:0x0CBA]) == bytes.fromhex("fbd9")
     v[0x0CB8] = 0xD7

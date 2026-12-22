@@ -33,11 +33,8 @@ bank: it maps the bank, does the read or makes the call, and maps bank $40 again
 the game's code from its entry points to find every call between banks, and patches the places that
 read data from a switched bank.
 
-`part1_columns.asm` fixes a fault in the original. The VBlank handler draws up to 32 queued tiles
-from $0301. When it starts late in VBlank, a full column runs into the picture, where the LCD ignores
-writes to video memory. Item effect 37 causes this and leaves a gap one tile wide in the floor until
-the screen has scrolled past. In late frames, the collection does the sprite copy first and then
-waits for the LCD before each tile.
+The patched ROM's code for late tile columns ([`bb1tiles.asm`](../bubblebobble/bb1tiles.asm)) starts
+the sprite copy itself, so its call goes to the host's sprite copy too.
 
 ## Part 2
 
@@ -68,16 +65,17 @@ collection is built. `menu_map.py` holds their addresses and colors, and no game
 
 ## Measurements
 
-SameBoy 1.0.5, Game Boy Color E. `verify.py` and longer scripted runs were used on the ROM with md5
-`54c33bfe44d8b6a0a0e7d6cc14589100`. The runs of Classic and of Part 2's 80 stages used a build that
-differs only in the tile column fix in Part 1's bank $40:
+SameBoy 1.0.5, Game Boy Color E, with `verify.py` and longer scripted runs. The builds used run the
+same code as the ROM with md5 `872e99d213b10c60fa06a7079d5a24c6`, except in Part 1's code for late
+tile columns. The `columns` check and Part 1's 100 rounds also passed on the ROM itself, against v1.1
+of the patch. The other Part 1 runs were compared with v1.0:
 
 | Played | Result |
 |---|---|
 | Classic, 2 runs of 9,000 frames | Memory, picture, sound and save equal in every frame |
 | Part 1, 100 rounds, 300 frames each | Memory, sprites, sound and save equal in every frame, and video memory too except in round 26: the game loads two of its tiles from the hardware registers at $FF41, and three of those bytes differ. The game never shows these tiles |
 | Part 1, title, options, password, losing, and rounds 1 to 100 cleared in a row | Memory, sprites, sound and save equal. Some unused tiles hold leftovers from the menu until the game loads its own |
-| Part 1, the 38 item effects, 600 frames each | Equal, apart from three tiles after effect 37 that the original loses and the collection draws |
+| Part 1, the 38 item effects, 600 frames each | Equal, apart from three tiles after effect 37 that v1.0 of the patch loses |
 | Part 2, 80 stages, 600 frames each | Memory equal in every frame. Of 48,000 frames, 254 took a VBlank less than the original and 248 took one more |
 | Part 2, title, password, losing, story scenes, and stages 1 to 80 cleared in a row to the ending | Memory, sound and save equal |
 
