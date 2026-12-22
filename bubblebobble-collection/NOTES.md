@@ -33,6 +33,12 @@ bank: it maps the bank, does the read or makes the call, and maps bank $40 again
 the game's code from its entry points to find every call between banks, and patches the places that
 read data from a switched bank.
 
+`part1_columns.asm` fixes a fault in the original. The VBlank handler draws up to 32 queued tiles
+from $0301. When it starts late in VBlank, a full column runs into the picture, where the LCD ignores
+writes to video memory. Item effect 37 causes this and leaves a gap one tile wide in the floor until
+the screen has scrolled past. In late frames, the collection does the sprite copy first and then
+waits for the LCD before each tile.
+
 ## Part 2
 
 `part2.py`, `part2_map.py`. Part 2 often uses most of a frame, so a bank switch for each call would
@@ -63,14 +69,15 @@ collection is built. `menu_map.py` holds their addresses and colors, and no game
 ## Measurements
 
 SameBoy 1.0.5, Game Boy Color E. `verify.py` and longer scripted runs were used on the ROM with md5
-`64157d1f1ad4bd11d5e3bee8046f052f`:
+`64157d1f1ad4bd11d5e3bee8046f052f`, which lacks only the tile column fix in Part 1's bank $40. With
+the fix, `verify.py` was run on `columns` and Part 1's rounds 1 to 4:
 
 | Played | Result |
 |---|---|
 | Classic, 2 runs of 9,000 frames | Memory, picture, sound and save equal in every frame |
-| Part 1, 100 rounds, 150 frames each | Memory, sprites, sound and save equal in every frame, and video memory too except in round 26: the game loads two of its tiles from the hardware registers at $FF41, and three of those bytes differ |
+| Part 1, 100 rounds, 150 frames each | Memory, sprites, sound and save equal in every frame, and video memory too except in round 26: the game loads two of its tiles from the hardware registers at $FF41, and three of those bytes differ. The game never shows these tiles |
 | Part 1, title, options, password, losing, and rounds 1 to 100 cleared in a row | Memory, sprites, sound and save equal. Some unused tiles hold leftovers from the menu until the game loads its own |
-| Part 1, the 38 item effects, 600 frames each | Equal, apart from one column of tiles after effect 37. The game writes that column past the end of VBlank and some writes are lost, in the original too, but not in the same rows. It leaves a gap one tile wide in the floor until the screen has scrolled past |
+| Part 1, the 38 item effects, 600 frames each | Equal, apart from the tile column after effect 37, which the fix completes |
 | Part 2, 80 stages, 600 frames each | Memory equal in every frame. Of 48,000 frames, 254 took a VBlank less than the original and 248 took one more |
 | Part 2, title, password, losing, story scenes, and stages 1 to 80 cleared in a row to the ending | Memory, sound and save equal |
 

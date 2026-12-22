@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play each game of the collection beside its original in SameBoy's core and compare them.
 
-    python3 verify.py SAMEBOY CLASSIC PART1 PART2 [classic] [part1] [part2] [saves] [--rounds 1-20] [--frames 300]
+    python3 verify.py SAMEBOY CLASSIC PART1 PART2 [classic] [part1] [columns] [part2] [saves] [--rounds 1-20] [--frames 300]
 
 SAMEBOY is a SameBoy 1.0.5 source folder in which `make bootroms` has run. Both ROMs of a pair get the same buttons and the same
 random numbers. The comparison stops them at the same point of their own code once a frame."""
@@ -196,16 +196,22 @@ def part1_ram(pair):
 REGISTER_TILES = {0x705, 0x70C, 0x715}
 
 
-def play_part1(roms, collection, _, args):
+def start_part1(roms, collection, number):
+    """Both games at the start of a round, stopping at the end of the VBlank handler (hook 0) or before it draws columns (hook 1)."""
     offset = part1.BASE * BANK
+    save = bytes((0xB0, 0xB1, number - 1, 0, number - 1 ^ 0xA5))
+    pair = Pair(roms[1], collection, 1, ((0xCB8, 0xC78), (offset + 0xCB8, offset + 0xC78)), save)
+    pair.run()
+    for keys, frames in (*((0, 55), (START, 5)) * 11, (0, 55), (DOWN, 5), (0, 30), (START, 5), (0, 490), (A, 4), (0, 150), (START, 5), (0, 150)):
+        pair.step(keys, frames)
+    if [machine.peek(0xC200) for machine in pair.machines] != [number - 1] * 2:
+        raise AssertionError(f"round {number} did not start")
+    return pair
+
+
+def play_part1(roms, collection, _, args):
     for number in args.rounds or range(1, 101):
-        save = bytes((0xB0, 0xB1, number - 1, 0, number - 1 ^ 0xA5))
-        pair = Pair(roms[1], collection, 1, ((0xCB8,), (offset + 0xCB8,)), save)
-        pair.run()
-        for keys, frames in (*((0, 55), (START, 5)) * 11, (0, 55), (DOWN, 5), (0, 30), (START, 5), (0, 490), (A, 4), (0, 150), (START, 5), (0, 150)):
-            pair.step(keys, frames)
-        if [machine.peek(0xC200) for machine in pair.machines] != [number - 1] * 2:
-            raise AssertionError(f"round {number} did not start")
+        pair = start_part1(roms, collection, number)
         for machine in pair.machines:
             machine.sound()
         for frame, keys in zip(range(args.frames), buttons(number)):
@@ -223,6 +229,39 @@ def play_part1(roms, collection, _, args):
             raise AssertionError(f"round {number}: the save differs")
         print(f"part 1, round {number}: {args.frames} frames equal", flush=True)
         pair.close()
+
+
+def queued_tiles(machine):
+    """What Part 1 is about to write to video memory: {address: tile}."""
+    queue, at, tiles = machine.memory(RAM)[0x1D00:0x1E00].tolist(), 0, {}
+    while queue[at]:
+        count, target = queue[at], queue[at + 1] | queue[at + 2] << 8
+        for tile in queue[at + 3:at + 3 + count]:
+            tiles[target] = tile
+            target += 1
+        at += 3 + count
+    return tiles
+
+
+def columns(roms, collection, _, args):
+    """Item effect 37 makes the original lose part of a tile column. The collection must lose none."""
+    pair = start_part1(roms, collection, 4)
+    lost = [0, 0]
+    for frame, keys in zip(range(300), buttons(37)):
+        if frame == 60:
+            for machine in pair.machines:
+                machine.poke(0xC881, 37)
+                machine.poke(0xC880, machine.peek(0xC880) | 1)
+        pair.step(keys, hook=1)
+        expected = [queued_tiles(machine) for machine in pair.machines]
+        pair.run()
+        for index, machine in enumerate(pair.machines):
+            video = machine.memory(VRAM)
+            lost[index] += sum(video[address - 0x8000] != tile for address, tile in expected[index].items())
+    if not lost[0] or lost[1]:
+        raise AssertionError(f"tiles lost: {lost[0]} in the original, {lost[1]} in the collection")
+    print(f"columns: {lost[0]} tiles lost in the original, none in the collection", flush=True)
+    pair.close()
 
 
 def part2_save(number):
@@ -307,7 +346,7 @@ def saves(_, collection, __, args):
         machine.close_machine()
 
 
-CHECKS = {"classic": classic, "part1": play_part1, "part2": play_part2, "saves": saves}
+CHECKS = {"classic": classic, "part1": play_part1, "columns": columns, "part2": play_part2, "saves": saves}
 
 
 def rounds(text):

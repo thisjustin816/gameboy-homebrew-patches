@@ -5,7 +5,7 @@ runs at $4000 and a small host in the free part of $0000-$3FFF switches banks fo
 
 from collections import deque
 
-from tools import BANK, LENGTH, assemble
+from tools import BANK, HERE, LENGTH, assemble
 
 BASE = 0x40  # the game's banks 0-7 are ROM banks $40-$47
 FIXED_DATA_PHYS = 0x58  # its fixed bank again, unchanged, for code that is read as graphics
@@ -1925,6 +1925,15 @@ def build(classic, bb1, work):
     v[0x3FD8] = 0x7F
     # Second object palette.
     attr_patches(v, out, sym)
+    # Tile columns that would run past the end of VBlank.
+    source = (HERE / "part1_columns.asm").read_text()
+    image, at = assemble(work, "part1_columns", source, defines={"HOST_DMA": f"${sym['host_dma']:04X}"})
+    code = image[at["columns"] : at["columns_end"]]
+    start = at["columns"] - 0x4000
+    assert set(v[start : start + len(code)]) == {0xFF}
+    v[start : start + len(code)] = code
+    assert bytes(v[0x0C78:0x0C7E]) == bytes.fromhex("cd0143cd") + sym["host_dma"].to_bytes(2, "little")
+    put16(v, 0x0C78, at["columns"])
     # End of the VBlank handler: EI / RETI becomes RST $10 / RETI.
     assert bytes(v[0x0CB8:0x0CBA]) == bytes.fromhex("fbd9")
     v[0x0CB8] = 0xD7
