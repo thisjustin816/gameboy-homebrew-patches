@@ -31,7 +31,7 @@ def colorize(rom):
     out = bytearray(rom)
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        (work / "bb2color.inc").write_text(bb2color.data())
+        (work / "bb2color.inc").write_text(bb2color.data(rom))
         color, names = assemble(work, "color", (HERE / "bb2color.asm").read_text(), defines={"ADDRESS": CODE})
         home, home_names = assemble(work, "home", (HERE / "bb2colorhome.asm").read_text(), defines={
             "COLOR_BANK": COLOR_BANK, "COLOR": CODE,

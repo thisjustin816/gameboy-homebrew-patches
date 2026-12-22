@@ -1,7 +1,9 @@
 """Build the game menu's graphics from the three games' own title screens.
 
-menu_map.py says where the art is; the colors of the two Game Boy logos are chosen here."""
+menu_map.py says where the art of Classic and Part 1 is, and bb2title.py has the layout and colors of Part 2's logo."""
+import bb2title
 import menu_map as at
+from bb2title import CREAM, DARK_STEEL, STEEL, decode, encode
 
 TITLES = ("PART 1", "PART 2", "CLASSIC")
 MESSAGE = "THIS GAME NEEDS A", "", "GAME BOY COLOR"      # on a Game Boy
@@ -12,24 +14,18 @@ def rgb(red, green, blue):
     return red >> 3 | green >> 3 << 5 | blue >> 3 << 10
 
 
-MAGENTA, NAVY = rgb(255, 0, 214), rgb(0, 24, 41)
-SKY, GOLD = rgb(0, 123, 247), rgb(247, 189, 0)
-GREEN, LIGHT_BLUE, PALE = rgb(0, 231, 66), rgb(90, 206, 255), rgb(214, 222, 239)
+MAGENTA, SKY, NAVY = rgb(*bb2title.MAGENTA), rgb(0, 123, 247), rgb(*bb2title.NAVY)
 
 LOGO_ROWS = 12                  # above the box, which is always the window
 TEXT_PALETTE = 4                # Classic's own white, two grays and black
-LOGO_PALETTE, PART2_PALETTE = 6, 5
+LOGO_PALETTE = 6
+PART2_PALETTES = dict(zip((2, 3, 5, 6, 7), (
+    *bb2title.PALETTES[:2], (CREAM, bb2title.MAGENTA, bb2title.NAVY, bb2title.GREEN),
+    (STEEL, bb2title.MAGENTA, bb2title.NAVY, DARK_STEEL), (bb2title.WHITE, STEEL, bb2title.NAVY, bb2title.GREEN))))
+TINT_PALETTE = 3                # and up, for the sprites on the Part 2 logo
 HAND_ATTRIBUTE = 2              # Classic's own sprite palette for its hand
 FONT_LEFT, FONT_TOP, LINE_HEIGHT = 17, 1, 10    # in the box's 128 x 32 inside
 HAND_X, HAND_Y = 24, 105 + 16
-
-
-def decode(tile):
-    return [[tile[2 * y] >> 7 - x & 1 | (tile[2 * y + 1] >> 7 - x & 1) << 1 for x in range(8)] for y in range(8)]
-
-
-def encode(pixels):
-    return bytes(sum((row[x] >> plane & 1) << 7 - x for x in range(8)) for row in pixels for plane in (0, 1))
 
 
 class Tiles:
@@ -87,30 +83,15 @@ def middle(pixels):
     return used[0] - (8 * LOGO_ROWS - height) // 2
 
 
-def fill(pixels, x, y):
-    found, todo = {(x, y)}, [(x, y)]
-    while todo:
-        x, y = todo.pop()
-        for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if cell not in found and 0 <= cell[0] < 160 and 0 <= cell[1] < len(pixels) and pixels[cell[1]][cell[0]] == pixels[y][x]:
-                found.add(cell)
-                todo.append(cell)
-    return found
-
-
-def cover(pixels, seeds, below):
-    """8 x 16 sprites over the seeds' shapes: (left, top, [two tiles])."""
-    shapes = set().union(*(fill(pixels, x, y) for x, y in seeds))
-    shapes = {cell for cell in shapes if cell[1] < below}
-    sprites, top = [], min(y for _, y in shapes)
-    while any(y >= top for _, y in shapes):
-        band = {cell for cell in shapes if top <= cell[1] < top + 16}
-        while band:
-            left = min(x for x, _ in band)
-            grid = [[int((left + x, top + y) in band) for x in range(8)] for y in range(16)]
-            sprites.append((left, top, encode(grid[:8]) + encode(grid[8:])))
-            band = {cell for cell in band if cell[0] >= left + 8}
-        top += 16
+def cover(pixels, colors):
+    """8 x 16 sprites for the pixels in {(x, y): color} that have one of these three colors: (left, top, two tiles)."""
+    left_over, sprites = {cell for cell, color in pixels.items() if color in colors}, []
+    while left_over:
+        top = min(y for _, y in left_over)
+        left = min(x for x, y in left_over if y < top + 16)
+        grid = [[colors.index(pixels[cell]) + 1 if (cell := (left + x, top + y)) in left_over else 0 for x in range(8)] for y in range(16)]
+        sprites.append((left, top, encode(grid[:8]) + encode(grid[8:])))
+        left_over -= {(left + x, top + y) for x in range(8) for y in range(16)}
     return sprites
 
 
@@ -143,16 +124,23 @@ def build(classic, part1, part2):
             else:
                 put(0x400, row, column, tile_at(classic, at.CLASSIC_TILES[source]), at.CLASSIC_ATTRIBUTES[source])
                 used.add(at.CLASSIC_ATTRIBUTES[source] & 7)
-    if used & {LOGO_PALETTE, PART2_PALETTE}:
+    if used & {LOGO_PALETTE, *PART2_PALETTES}:
         raise ValueError(f"the box uses background palettes {used}")
 
-    logos = (at.PART1_TILES, part1), (at.PART2_TILES, part2)
-    pixels = [logo_pixels(rom, tiles) for tiles, rom in logos]
-    for number, (base, (tiles, rom)) in enumerate(zip((0, 0x400), logos)):
-        for row in range(13):
-            for column in range(20):
-                palette = PART2_PALETTE if number and row >= 10 else LOGO_PALETTE
-                put(base, 13 + row, column, tile_at(rom, tiles[20 * row + column]), palette)
+    for row in range(LOGO_ROWS + 1):
+        for column in range(20):
+            put(0, 13 + row, column, tile_at(part1, at.PART1_TILES[20 * row + column]), LOGO_PALETTE)
+    # The box needs palettes of its own, which leaves Part 2's logo fewer than on its title screen. Sprites have the missing colors.
+    picture, missing = bb2title.picture(part2), {}
+    for row in range(LOGO_ROWS + 1):
+        for column in range(20):
+            cell = [line[8 * column:8 * column + 8] for line in picture[8 * row:8 * row + 8]]
+            number, tile = bb2title.paint(cell, list(PART2_PALETTES.values()))
+            put(0x400, 13 + row, column, tile, list(PART2_PALETTES)[number])
+            for y, line in enumerate(decode(tile)):
+                for x, value in enumerate(line):
+                    if list(PART2_PALETTES.values())[number][value] != cell[y][x]:
+                        missing[8 * column + x, 8 * row + y] = cell[y][x]
 
     colors = at.CLASSIC_BACKGROUND_COLORS
     sprite_colors = at.CLASSIC_SPRITE_COLORS
@@ -177,14 +165,13 @@ def build(classic, part1, part2):
             palettes += [color for slot in range(8) for color in change.get(slot, base[4 * slot:4 * slot + 4])]
         screens.append((b"".join(color.to_bytes(2, "little") for color in palettes), bytes(table.ljust(160, b"\0")), scroll))
 
-    screen({LOGO_PALETTE: (WHITE, MAGENTA, SKY, NAVY)}, {}, [], 8 * 13 + middle(pixels[0]))
-    shift = middle(pixels[1])
-    tint = []
-    for palette, seeds in ((3, at.PART2_GREEN), (4, at.PART2_BLUE), (5, at.PART2_PALE), (6, at.PART2_GOLD)):
-        tint += [(y - shift + 16, x + 8, tile, palette) for x, y, tile in cover(pixels[1], seeds, 80)]
-    screen({LOGO_PALETTE: (WHITE, MAGENTA, NAVY, BLACK), PART2_PALETTE: (WHITE, GOLD, NAVY, BLACK)},
-           {slot: (WHITE, color, color, color) for slot, color in ((3, GREEN), (4, LIGHT_BLUE), (5, PALE), (6, GOLD))},
-           tint, 8 * 13 + shift)
+    screen({LOGO_PALETTE: (WHITE, MAGENTA, SKY, NAVY)}, {}, [], 8 * 13 + middle(logo_pixels(part1, at.PART1_TILES)))
+    shift = middle([[color != bb2title.WHITE for color in line] for line in picture])
+    wanted = sorted(set(missing.values()))
+    tints = {TINT_PALETTE + n // 3: wanted[n:n + 3] for n in range(0, len(wanted), 3)}
+    screen({slot: [rgb(*color) for color in palette] for slot, palette in PART2_PALETTES.items()},
+           {slot: [WHITE, *(rgb(*color) for color in (tint * 3)[:3])] for slot, tint in tints.items()},
+           [(y - shift + 16, x + 8, tile, slot) for slot, tint in tints.items() for x, y, tile in cover(missing, tint)], 8 * 13 + shift)
     screen({}, {}, [(s[0], s[1], tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in at.CLASSIC_SPRITES if s[0] != 128], 0)
     return back, front, maps, screens
 

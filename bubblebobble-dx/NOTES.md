@@ -102,12 +102,20 @@ The second object palette marks only a boss that was hit, and gives it a palette
 This takes time, so a few cases are cut short: up to 32 tiles are written without waiting for the LCD
 when VBlank has just begun, and animated blocks that stay in place are not colored again.
 
+On the title screen, the letters and the characters share one of the art's three shades. Video memory
+bank 1 gets a second copy of the logo's tiles, each redrawn for the palette that fits it best.
+[`bb2title.py`](../bubblebobble2/bb2title.py) works out the palettes and the changes.
+
+The game clears the map for a page of text before it loads the letters, so the blank places keep the
+palette of the last stage's blank tile. The letters' copy gives them the text's palette.
+
 `verify.py` ignores the palette bits in Part 2's sprite attributes.
 
 ## The menu
 
 `menu.asm` and `menu_art.py`. The logos, backgrounds and font are read from the three ROMs when the
-collection is built. `menu_map.py` holds their addresses and colors, and no game data.
+collection is built. `menu_map.py` holds their addresses and colors, and no game data. Part 2's logo is in
+[`bb2title.py`](../bubblebobble2/bb2title.py), which its title screen uses too.
 
 ## Measurements
 

@@ -11,7 +11,7 @@ color for the Game Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `f2ef3b62b6859cc89bbb8494bb4057b2` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `6d92b400585e621c06d2bd14d5012cf8` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `0e34ed97a609d7cebe183e4380b884e8` |
 
 Apply one of them, not both. They use the same save.
 
@@ -145,8 +145,8 @@ python3 patch.py "Bubble Bobble Part 2 (USA, Europe).gb" --color -o "Bubble Bobb
 replaces, confirms nothing else jumps into the retired scroll routine, and
 rebuilds the same IPS. The tearing fix is `bb2scroll.asm` and the save is
 `bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py). The colors
-are `bb2color.py` and `bb2color.asm`, which the
-[collection](../bubblebobble-dx/) shares, and `bb2colorhome.asm` ties
+are `bb2color.py`, `bb2title.py` for the title's logo, and `bb2color.asm`,
+which the [collection](../bubblebobble-dx/) shares. `bb2colorhome.asm` ties
 them into this ROM.
 
 ## How it was tested

@@ -37,7 +37,7 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble DX.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `4ff2402c601b9a56d62f0cc32db83f50`,
+The script refuses any other input. The result is 2 MiB with md5 `71bb2b42b99c4d6407cd1200dc963cb5`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It is for the Game Boy Color
 and compatible consoles only: a Game Boy shows a message instead.
 

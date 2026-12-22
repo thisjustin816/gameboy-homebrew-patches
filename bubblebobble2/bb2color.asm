@@ -89,15 +89,62 @@ ENDR
     inc e
     dec b
     jr nz,.object
+    ld a,[JOB]
+    cp 7
+    ret nz
+    ld a,[JOB+3]
+    cp $8C
+    ret c
+; The letters, 64 bytes a frame. The game has just cleared the map for a page of text, with the blank tile of the last stage's
+; background, whose palette need not be white. Each copy gives 64 blank places the text's palette, and later blanks get it too.
+; The screen is white meanwhile.
+    add $98-$8C                  ; the map has as many bytes as the letters
+    ld h,a
+    ld a,2
+    ldh [SVBK_],a
+    ld a,7
+    ld [TILES],a
+    ld a,1
+    ldh [SVBK_],a
+    ld a,[JOB+2]
+    ld l,a
+    ld b,64
+.place:
+    wait_vram
+    ld a,[hl]
+    and a
+    jr nz,.taken
+    inc a
+    ldh [VBK_],a
+    ld a,7
+    ld [hl],a
+    xor a
+    ldh [VBK_],a
+.taken:
+    inc hl
+    dec b
+    jr nz,.place
     ret
 .background:
     ld a,2
     ldh [SVBK_],a
     ld d,HIGH(TILES)
+    ld a,[JOB]
+    cp 7
+    jr nz,.tile
+    ld a,7                       ; blank tiles for a page of text
+.text:
+    ld [de],a
+    inc e
+    dec b
+    jr nz,.text
+    ld a,1
+    ldh [SVBK_],a
+    ret
 .tile:
     ld a,[hl+]
     ld c,a
-    and 7
+    and $0F
     ld [de],a
     inc e
     dec b
@@ -119,6 +166,39 @@ ENDR
     ldh [SVBK_],a
     ld a,c
     ld [SET_NOW],a
+    ld a,[JOB]
+    cp 6
+    ret nz
+    ld a,[JOB+5]
+    cp $48
+    ret nc
+; The title's logo: a second copy of the tiles in video memory bank 1, with some bits changed (bb2title.py)
+    add HIGH(TITLE_CHANGES-$4000)
+    ld d,a
+    ld a,[JOB+4]
+    ld e,a
+    ld a,[JOB+1]
+    ld b,a                       ; bytes
+    ld a,[JOB+2]
+    ld l,a
+    ld a,[JOB+3]
+    ld h,a
+.copy:
+    ld a,[de]
+    inc de
+    ld c,a
+    wait_vram
+    ld a,[hl]
+    xor c
+    ld c,a
+    ld a,1
+    ldh [VBK_],a
+    ld a,c
+    ld [hl+],a
+    xor a
+    ldh [VBK_],a
+    dec b
+    jr nz,.copy
     ret
 .any_set:
     inc a

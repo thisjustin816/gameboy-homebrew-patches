@@ -459,7 +459,7 @@ class Port:
 
 def build(rom, work):
     """Return (kept code for ORIGIN, the game's banks for FIRST_BANK on, {bank: contents} for the others, symbols)."""
-    (work / "bb2color.inc").write_text(bb2color.data())
+    (work / "bb2color.inc").write_text(bb2color.data(rom))
     color, names = assemble(work, "part2_color", (HERE.parent / "bubblebobble2" / "bb2color.asm").read_text(), defines={"ADDRESS": BANK})
     code, banks, symbols = Port(rom, names).build(work)
     order, _ = assemble(work, "part2_order", (HERE / "part2_order.asm").read_text())

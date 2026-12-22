@@ -3,6 +3,7 @@
 A tile's palette goes with its graphics, so it is listed by where the graphics are in the ROM. The colors are the ones Classic
 Bubble Bobble uses. Pieces of one background share a color where their tiles meet."""
 
+import bb2title
 from palettes import BLACK, WHITE, color, tiles
 
 # Object palettes. Color 0 is clear. A boss that is hit flashes in FLASH.
@@ -19,10 +20,11 @@ OBJECTS = {
 NUMBER = {name: number for number, name in enumerate(OBJECTS)}
 FLASH = NUMBER["pink"]
 
-# Background palettes: five for each set, then these three
+# Background palettes: five for each set, then HEART, BUBBLE, and LIFE or TEXT. The title has seven of its own, then TEXT.
 HEART = (WHITE, (255, 90, 107), (214, 0, 49), BLACK)
 BUBBLE = (WHITE, (123, 206, 255), (0, 107, 231), (0, 0, 41))
 TEXT = (WHITE, (255, 189, 0), (206, 123, 0), BLACK)
+LIFE = (WHITE, (0, 165, 82), (0, 165, 82), BLACK)        # text in the stages, and the dragon beside the lives left
 LEAF, NIGHT, CAVE, WALL = (41, 123, 66), (82, 82, 107), (49, 82, 107), (66, 107, 132)
 SETS = {
     "forest": (((222, 156, 255), (255, 0, 181), (123, 8, 239), (82, 0, 0)),
@@ -45,29 +47,29 @@ SETS = {
                 ((148, 189, 214), (107, 148, 173), WALL, (24, 57, 82)),
                 ((255, 206, 41), (231, 156, 49), WALL, (0, 41, 66)),
                 ((148, 189, 214), (206, 107, 132), WALL, (0, 41, 66))),
-    "title": ((WHITE, (107, 247, 82), (24, 165, 123), (0, 82, 41)),
-              (WHITE, (123, 165, 255), (0, 41, 214), (0, 0, 41)),
-              (WHITE, (255, 123, 165), (255, 0, 181), (82, 0, 0)),
-              (WHITE, (206, 140, 115), (140, 99, 57), (41, 0, 0)),
-              (WHITE, (107, 148, 173), WALL, (24, 57, 82))),
+    "title": bb2title.PALETTES,
     "bonus": (((222, 156, 255), (255, 0, 181), (123, 8, 239), (82, 0, 0)),
               (WHITE, (107, 247, 82), (24, 165, 123), (0, 82, 41)),
               (WHITE, (255, 90, 107), (214, 0, 49), BLACK),
               (WHITE, (255, 189, 0), (206, 123, 0), BLACK),
               (WHITE, (107, 148, 173), WALL, (24, 57, 82))),
+    "maker": ((WHITE, (123, 165, 255), (0, 41, 214), (0, 0, 41)),) * 5,
+    "story": ((WHITE, (206, 140, 115), (140, 99, 57), (41, 0, 0)),
+              *((WHITE, (107, 148, 173), WALL, (24, 57, 82)),) * 4),
 }
+STAGES = ("forest", "castle", "cave", "dungeon")
 SET_NUMBER = {name: number for number, name in enumerate(SETS)}
 
 # Background graphics: bank, address, first tile there, set they go with, {palette: tiles}
 BACKGROUNDS = (
-    (4, 0x4000, 0x00, "title", {1: "00-37", 7: "38-3F"}),                       # Taito's logo
-    (6, 0x4000, 0x00, "title", {0: "00-7F"}),                                   # the title
-    (4, 0x7BB0, 0x00, "title", {3: "00-37"}),                                   # the map
-    (6, 0x4800, 0x00, "title", {4: "00-1B"}),                                   # the prison
-    (4, 0x77B0, 0x00, "title", {4: "00-0F"}),                                   # the treasure room
+    (4, 0x4000, 0x00, "maker", {0: "00-37", 7: "38-3F"}),                       # Taito's logo
+    (6, 0x4000, 0x00, "title", {0: "00-7F"}),                                   # the title; recolored by bb2title.py
+    (4, 0x7BB0, 0x00, "story", {0: "00-37"}),                                   # the map
+    (6, 0x4800, 0x00, "story", {1: "00-1B"}),                                   # the prison
+    (4, 0x77B0, 0x00, "story", {1: "00-0F"}),                                   # the treasure room
     (4, 0x7880, 0x00, "bonus", {0: "00-01", 2: "02-1F", 7: "20-43"}),           # EXTEND
-    (4, 0x7F30, 0x00, "bonus", {0: "00-06", 1: "07-09"}),                       # the bonus room
-    (7, 0x79FB, 0x00, "title", {7: "00-3F"}),                                   # letters
+    (4, 0x7F30, 0x00, "bonus", {0: "00-05", 1: "06-09"}),                       # the bonus room
+    (7, 0x79FB, 0x00, None, {7: "00-3F"}),                                      # letters
     (4, 0x4380, 0x34, None, {7: "34-37"}),
     (4, 0x4450, 0x01, "forest", {0: "01-1A", 3: "1B-30"}),
     (4, 0x4750, 0x38, "forest", {1: "38,3A-3F,40,41,4F-51", 2: "48,49,4B-4D,5A-5D", 3: "39,42-47,4A,4E,58,59,5E,5F", 4: "52-57"}),
@@ -78,10 +80,10 @@ BACKGROUNDS = (
     (5, 0x44D0, 0x01, "dungeon", {0: "01", 1: "02-06,08-15", 2: "07,16-2F"}),
     (5, 0x47C0, 0x38, "dungeon", {2: "40-49,58", 3: "38-3F", 4: "4A-57,59-5F"}),
 )
-STATUS = {7: "60-6D,70-7F", 6: "6E", 5: "6F"}         # built in memory, for tiles $60-$7F
-# Tile 0, which is blank in every set. The title and bonus screens leave a blank map behind for the next stage, so theirs is a palette
-# that starts with white in all sets.
-BLANK = {"forest": 1, "castle": 4, "cave": 4, "dungeon": 4, "title": 7, "bonus": 7}
+STATUS = {7: "60-6D,70-79", 6: "6E", 5: "6F,7A-7F"}        # built in memory, for tiles $60-$7F
+# Tile 0, which is blank in every set. The sets from the title on leave a blank map behind for the next stage, so
+# theirs is a palette that starts with white in all sets.
+BLANK = {"forest": 1, "castle": 4, "cave": 4, "dungeon": 4, "title": 7, "bonus": 7, "maker": 7, "story": 7}
 
 # Sprite graphics: bank, address, tiles, palette or {16x16 block: palette, None: the others}
 SPRITES = (
@@ -111,12 +113,13 @@ SPRITES = (
     (5, 0x7820, 0x28, {None: "orange", 2: "hood", 3: "hood", 6: "robot", 7: "pink", 9: "green"}),
 )
 BANK_TILES = 0x400
+COPY = 8                            # in an entry: the tile is in video memory bank 1
 
 
-def tables():
+def tables(rom):
     """(palette entry of each tile in banks 4-7, entry of each tile built in memory)
 
-    An entry is a palette number, plus 16 * (set + 1) for background graphics that choose a set."""
+    An entry is a palette number, plus COPY, plus 16 * (set + 1) for background graphics that choose a set."""
     entries = bytearray(4 * BANK_TILES)
     memory = bytearray([7] * 0x20)
     for bank, address, count, palettes in SPRITES:
@@ -129,13 +132,15 @@ def tables():
         for palette, ranges in palettes.items():
             for tile in tiles(ranges):
                 entries[start + tile - first] = palette | (0 if name is None else 16 * (SET_NUMBER[name] + 1))
+    for tile, (palette, _) in bb2title.recolor(rom).items():
+        entries[2 * BANK_TILES + tile] = palette | COPY | 16 * (SET_NUMBER["title"] + 1)
     for palette, ranges in STATUS.items():
         for tile in tiles(ranges):
             memory[tile - 0x60] = palette
     return bytes(entries), bytes(memory)
 
 
-def data():
+def data(rom):
     """RGBDS source for bb2color.asm."""
     def words(palettes):
         return "\n".join("    dw " + ",".join(f"${color(rgb):04X}" for rgb in palette) for palette in palettes)
@@ -144,8 +149,9 @@ def data():
         rows = (values[i:i + 32] for i in range(0, len(values), 32))
         return f"{name}:\n" + "\n".join("    db " + ",".join(map(str, row)) for row in rows)
 
-    entries, memory = tables()
+    entries, memory = tables(rom)
     return "\n".join([
-        "PALETTES:", *(words([*palettes, HEART, BUBBLE, TEXT]) for palettes in SETS.values()),
+        "PALETTES:", *(words([*(*palettes, HEART, BUBBLE)[:7], LIFE if name in STAGES else TEXT]) for name, palettes in SETS.items()),
         "OBJECT_PALETTES:", words([(WHITE, *palette) for palette in OBJECTS.values()]),
-        table("BLANKS", [BLANK[name] for name in SETS]), table("ROM_TILES", entries), table("RAM_TILES", memory), ""])
+        table("BLANKS", [BLANK[name] for name in SETS]), table("ROM_TILES", entries), table("RAM_TILES", memory),
+        "    ds align[8]", table("TITLE_CHANGES", bb2title.changes(rom)), ""])
