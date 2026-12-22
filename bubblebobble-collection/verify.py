@@ -17,7 +17,6 @@ import numpy as np
 
 import build
 import part1
-import part2
 from tools import BANK, HERE
 
 RIGHT, LEFT, UP, DOWN, A, B, SELECT, START = (1 << bit for bit in range(8))
