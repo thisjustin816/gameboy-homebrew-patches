@@ -1,0 +1,226 @@
+"""Build the game menu's graphics from the three games' own title screens.
+
+menu_map.py says where the art is; the colors of the two Game Boy logos are chosen here."""
+import menu_map as at
+
+TITLES = ("CLASSIC", "PART 1", "PART 2")
+WHITE, BLACK = 0x7FFF, 0x0000
+
+
+def rgb(red, green, blue):
+    return red >> 3 | green >> 3 << 5 | blue >> 3 << 10
+
+
+MAGENTA, NAVY = rgb(255, 0, 214), rgb(0, 24, 41)
+SKY, GOLD = rgb(0, 123, 247), rgb(247, 189, 0)
+GREEN, LIGHT_BLUE, PALE = rgb(0, 231, 66), rgb(90, 206, 255), rgb(214, 222, 239)
+
+LOGO_ROWS = 12                  # above the box, which is always the window
+TEXT_PALETTE = 4                # Classic's own white, two grays and black
+LOGO_PALETTE, PART2_PALETTE = 6, 5
+HAND_ATTRIBUTE = 2              # Classic's own sprite palette for its hand
+FONT_LEFT, FONT_TOP, LINE_HEIGHT = 17, 1, 10    # in the box's 128 x 32 inside
+HAND_X, HAND_Y = 24, 105 + 16
+
+
+def decode(tile):
+    return [[tile[2 * y] >> 7 - x & 1 | (tile[2 * y + 1] >> 7 - x & 1) << 1 for x in range(8)] for y in range(8)]
+
+
+def encode(pixels):
+    return bytes(sum((row[x] >> plane & 1) << 7 - x for x in range(8)) for row in pixels for plane in (0, 1))
+
+
+class Tiles:
+    """Tiles for one kind of layer, spread over both video memory banks, each kept once."""
+
+    def __init__(self, size):
+        self.size, self.index, self.data = size, {}, []
+
+    def add(self, tile):
+        if tile not in self.index:
+            self.index[tile] = len(self.data)
+            self.data.append(tile)
+        return self.index[tile]
+
+    def place(self, number, attribute):
+        """(tile number, attribute) as the hardware wants them."""
+        per_bank = 256 * 16 // self.size
+        if number >= 2 * per_bank:
+            raise ValueError("too many menu tiles")
+        return number % per_bank * self.size // 16, attribute | number // per_bank << 3
+
+
+def tile_at(rom, address):
+    return bytes(16) if address < 0 else bytes(rom[address:address + 16])
+
+
+def title_text(classic):
+    """The three titles in Classic's font with its shadow, as the 16 x 4 tiles inside the box."""
+    pixels = [[0] * 128 for _ in range(32)]
+    for line, title in enumerate(TITLES):
+        for column, letter in enumerate(title):
+            if letter == " ":
+                continue
+            glyph = decode(tile_at(classic, at.CLASSIC_FONT[letter]))
+            for offset, shade in ((1, 1), (0, 3)):
+                for y in range(8):
+                    for x in range(8):
+                        if glyph[y][x]:
+                            pixels[FONT_TOP + line * LINE_HEIGHT + y + offset][FONT_LEFT + 8 * column + x + offset] = shade
+    return [[encode([row[8 * x:8 * x + 8] for row in pixels[8 * y:8 * y + 8]]) for x in range(16)] for y in range(4)]
+
+
+def logo_pixels(rom, tiles):
+    rows = []
+    for row in range(len(tiles) // 20):
+        cells = [decode(tile_at(rom, address)) for address in tiles[20 * row:20 * row + 20]]
+        rows += [[value for cell in cells for value in cell[y]] for y in range(8)]
+    return rows
+
+
+def middle(pixels):
+    """How far down the logo starts in its map to stand centered above the box."""
+    used = [y for y, row in enumerate(pixels) if any(row)]
+    height = used[-1] - used[0] + 1
+    return used[0] - (8 * LOGO_ROWS - height) // 2
+
+
+def fill(pixels, x, y):
+    found, todo = {(x, y)}, [(x, y)]
+    while todo:
+        x, y = todo.pop()
+        for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if cell not in found and 0 <= cell[0] < 160 and 0 <= cell[1] < len(pixels) and pixels[cell[1]][cell[0]] == pixels[y][x]:
+                found.add(cell)
+                todo.append(cell)
+    return found
+
+
+def cover(pixels, seeds, below):
+    """8 x 16 sprites over the seeds' shapes: (left, top, [two tiles])."""
+    shapes = set().union(*(fill(pixels, x, y) for x, y in seeds))
+    shapes = {cell for cell in shapes if cell[1] < below}
+    sprites, top = [], min(y for _, y in shapes)
+    while any(y >= top for _, y in shapes):
+        band = {cell for cell in shapes if top <= cell[1] < top + 16}
+        while band:
+            left = min(x for x, _ in band)
+            grid = [[int((left + x, top + y) in band) for x in range(8)] for y in range(16)]
+            sprites.append((left, top, encode(grid[:8]) + encode(grid[8:])))
+            band = {cell for cell in band if cell[0] >= left + 8}
+        top += 16
+    return sprites
+
+
+def build(classic, part1, part2):
+    """Return (tiles, maps, screens): the menu's tile data, its two maps with attributes, and for each game its colors, sprites and scroll."""
+    back, front = Tiles(16), Tiles(32)
+    maps = [bytearray(0x800), bytearray(0x800)]
+    blank = back.add(bytes(16))
+    for cell in range(0x800):
+        number, attribute = back.place(blank, TEXT_PALETTE)
+        maps[0][cell], maps[1][cell] = number, attribute
+
+    def put(base, row, column, tile, attribute):
+        number, attribute = back.place(back.add(tile), attribute)
+        maps[0][base + 32 * row + column], maps[1][base + 32 * row + column] = number, attribute
+
+    # Rows 0-11 of Classic's title, then logo 1 from row 13 of the first map; the box and logo 2 in the second.
+    used = set()
+    for row in range(LOGO_ROWS):
+        for column in range(20):
+            cell = 20 * row + column
+            put(0, row, column, tile_at(classic, at.CLASSIC_TILES[cell]), at.CLASSIC_ATTRIBUTES[cell])
+    text = title_text(classic)
+    for row in range(6):
+        for column in range(20):
+            # Classic's own border: its first row, its sides (two rows, repeated) and its last row.
+            source = 20 * (12 + (0 if row == 0 else 5 if row == 5 else 2 + (row - 1) % 2)) + column
+            if 0 < row < 5 and 2 <= column < 18:
+                put(0x400, row, column, text[row - 1][column - 2], TEXT_PALETTE)
+            else:
+                put(0x400, row, column, tile_at(classic, at.CLASSIC_TILES[source]), at.CLASSIC_ATTRIBUTES[source])
+                used.add(at.CLASSIC_ATTRIBUTES[source] & 7)
+    if used & {LOGO_PALETTE, PART2_PALETTE}:
+        raise ValueError(f"the box uses background palettes {used}")
+
+    logos = (at.PART1_TILES, part1), (at.PART2_TILES, part2)
+    pixels = [logo_pixels(rom, tiles) for tiles, rom in logos]
+    for number, (base, (tiles, rom)) in enumerate(zip((0, 0x400), logos)):
+        for row in range(13):
+            for column in range(20):
+                palette = PART2_PALETTE if number and row >= 10 else LOGO_PALETTE
+                put(base, 13 + row, column, tile_at(rom, tiles[20 * row + column]), palette)
+
+    colors = at.CLASSIC_BACKGROUND_COLORS
+    sprite_colors = at.CLASSIC_SPRITE_COLORS
+    screens = []
+
+    def screen(changes, sprite_changes, sprites, scroll):
+        hand = [s for s in at.CLASSIC_SPRITES if s[0] == 128]
+        left = min(s[1] for s in hand)
+        line = len(screens)
+        sprites = [(HAND_Y + LINE_HEIGHT * line, HAND_X + s[1] - left, tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in hand] + sprites
+        if len(sprites) > 40:
+            raise ValueError("too many sprites")
+        for y in range(160):
+            if sum(top <= y < top + 16 for top, _, _, _ in sprites) > 10:
+                raise ValueError("too many sprites on a line")
+        table = bytearray()
+        for y, x, tile, attribute in sprites:
+            number, attribute = front.place(front.add(tile), attribute)
+            table += bytes((y, x, number, attribute))
+        palettes = []
+        for base, change in ((colors, changes), (sprite_colors, sprite_changes)):
+            palettes += [color for slot in range(8) for color in change.get(slot, base[4 * slot:4 * slot + 4])]
+        screens.append((b"".join(color.to_bytes(2, "little") for color in palettes), bytes(table.ljust(160, b"\0")), scroll))
+
+    screen({}, {}, [(s[0], s[1], tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in at.CLASSIC_SPRITES if s[0] != 128], 0)
+    screen({LOGO_PALETTE: (WHITE, MAGENTA, SKY, NAVY)}, {}, [], 8 * 13 + middle(pixels[0]))
+    shift = middle(pixels[1])
+    tint = []
+    for palette, seeds in ((3, at.PART2_GREEN), (4, at.PART2_BLUE), (5, at.PART2_PALE), (6, at.PART2_GOLD)):
+        tint += [(y - shift + 16, x + 8, tile, palette) for x, y, tile in cover(pixels[1], seeds, 80)]
+    screen({LOGO_PALETTE: (WHITE, MAGENTA, NAVY, BLACK), PART2_PALETTE: (WHITE, GOLD, NAVY, BLACK)},
+           {slot: (WHITE, color, color, color) for slot, color in ((3, GREEN), (4, LIGHT_BLUE), (5, PALE), (6, GOLD))},
+           tint, 8 * 13 + shift)
+    return back, front, maps, screens
+
+
+def tile_blocks(back, front):
+    """(video memory bank, address, data) for every tile. Background numbers 0-127 are at $9000, 128-255 at $8800, sprites from $8000."""
+    blocks = []
+    for bank in (0, 1):
+        tiles = back.data[256 * bank:256 * bank + 256]
+        blocks += [(bank, 0x9000, b"".join(tiles[:128])), (bank, 0x8800, b"".join(tiles[128:]))]
+        blocks.append((bank, 0x8000, b"".join(front.data[128 * bank:128 * bank + 128])))
+    for bank, address, data in blocks:
+        if address == 0x8000 and len(data) > 0x800 and any(b == bank and a == 0x8800 and d for b, a, d in blocks):
+            raise ValueError("sprite tiles run into background tiles")
+    return [block for block in blocks if block[2]]
+
+
+def assembly(classic, part1, part2):
+    """The data as RGBDS source for menu.asm."""
+    back, front, maps, screens = build(classic, part1, part2)
+    lines = []
+
+    def data(raw):
+        lines.extend("    db " + ",".join(f"${value:02X}" for value in raw[i:i + 32]) for i in range(0, len(raw), 32))
+
+    lines.append("menu_blocks:              ; video memory bank, destination, length, data; bank $FF ends the list")
+    for bank, address, raw in tile_blocks(back, front) + [(0, 0x9800, bytes(maps[0])), (1, 0x9800, bytes(maps[1]))]:
+        lines += [f"    db {bank}", f"    dw ${address:04X},{len(raw)}"]
+        data(raw)
+    lines.append("    db $FF")
+    lines.append('SECTION "menu sprites",ROMX[$7B00],BANK[1]')
+    lines.append("menu_sprites:             ; one page a game, so that the sprite copy can start at $xx00")
+    for _, sprites, _ in screens:
+        data(sprites.ljust(256, b"\0"))
+    lines.append("menu_colors:              ; background, then sprites, 128 bytes a game")
+    for colors, _, _ in screens:
+        data(colors)
+    lines.append("menu_scroll:")
+    data([scroll for _, _, scroll in screens])
+    return "\n".join(lines) + "\n"
