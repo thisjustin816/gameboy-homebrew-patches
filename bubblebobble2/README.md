@@ -242,9 +242,7 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
   clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77
   through the ending: memory, sound and the save are equal, on both consoles.
   Zeros written to a channel's volume register are left out of the sound,
-  because one is lost in some frames of the plain patch in the emulator. As a
-  Game Boy, two bytes of video memory differ for 155 frames in one transition
-  between stages, where the game writes tiles after VBlank has ended.
+  because one is lost in some frames of the plain patch in the emulator.
 - **Another emulator.** The title, the story and stage 1 also look right in PyBoy
   2.8.1, in color and in gray.
 - **Controls.** The checks fail on a build without the
