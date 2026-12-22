@@ -12,7 +12,7 @@ Each game runs its own code, not Classic's engine, so each plays as its patched 
 Up and down pick a game, and A or START starts it. To get back to the menu, power cycle.
 Each game keeps its saved password in its own part of the cartridge's save memory.
 
-The two Game Boy games are shown in shades of gray for now.
+Part 2 is in full color, with Classic's colors. Part 1 is shown in shades of gray for now.
 
 No ROMs are included. Patch each game first, then check it against this table:
 
@@ -30,7 +30,7 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble Collection.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `872e99d213b10c60fa06a7079d5a24c6`,
+The script refuses any other input. The result is 2 MiB with md5 `15e61190b709fcfeca48e03c5bb211cf`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It needs a Game Boy Color or
 compatible: on a Game Boy, Classic shows its own message.
 
@@ -54,7 +54,7 @@ It needs NumPy and clang. Name `classic`, `part1`, `columns`, `part2` or `saves`
 | `classic` | All memory, the picture, sound writes and the save |
 | `part1`, all 100 rounds | Work memory, video memory, sprites, sound writes and the save |
 | `columns` | That Part 1 draws every tile of a column that starts late |
-| `part2`, all 80 stages | Work memory at the end of each frame's logic, then video memory and the save |
+| `part2`, all 80 stages | Work memory at the end of each frame's logic, then video memory, the save, and that each background tile has its own palette |
 | `saves` | That a game changes its own save memory only |
 
 [NOTES.md](NOTES.md) covers how it works and what differs from the originals.

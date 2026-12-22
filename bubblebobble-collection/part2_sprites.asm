@@ -8,6 +8,20 @@ DEF ATTR_ EQU $FFF1
 DEF END_  EQU $FFF2
 DEF LINK  EQU $FFEC
 DEF LINKTIME EQU 154-40
+; A = tile, HL = its attributes in the list: write them with the tile's palette (part2_color.asm)
+MACRO object_palette
+    push hl
+    scf
+    rra
+    ld l,a
+    ld h,$DA
+    ldh a,[ATTR_]            ; part2.py clears the low bits the original masks off here
+    or [hl]
+    pop hl
+    or [hl]
+    inc hl
+    ld [de],a
+ENDM
 ; \1 = up or down. Writes sprites from HL to slots from E until END_, B = place Y, C = place X.
 MACRO sprites
     ld d,$C0
@@ -39,10 +53,7 @@ MACRO sprites
     ld a,[hl+]
     ld [de],a
     inc e
-    ldh a,[ATTR_]            ; b2new.py clears the low bits the original masks off here
-    or [hl]
-    inc hl
-    ld [de],a
+    object_palette
 IF !STRCMP("\1","up")
     inc e
 ELSE
@@ -103,10 +114,7 @@ MACRO plain
     ld a,[hl+]
     ld [de],a
     inc e
-    ldh a,[ATTR_]
-    or [hl]
-    inc hl
-    ld [de],a
+    object_palette
 IF !STRCMP("\1","up")
     inc e
 ELSE
@@ -238,9 +246,14 @@ bb2_build::
     ldh a,[LINK]
     and a
     jr nz,.timed
-    ld a,b                   ; unlinked: take the time the original takes
+    ld a,b                   ; unlinked: take the time the original takes, which is less of a lead for each sprite
+    rrca
+    ld c,a
     rrca
     rrca
+    and $1F
+    add c
+    cpl
     add BURN
 .burn:
     dec a
@@ -303,6 +316,10 @@ bb2_build::
     ld bc,$118
     add hl,bc
     ld a,[hl]
+    bit 4,a                  ; the second object palette: a boss that was hit
+    jr z,.first_palette
+    or 7
+.first_palette:
     ldh [ATTR_],a
     ld bc,-$F0
     add hl,bc

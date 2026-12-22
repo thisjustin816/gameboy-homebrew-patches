@@ -27,7 +27,7 @@ OFF_ROM_SIZE, OFF_RAM_SIZE = 0x148, 0x149
 
 def combine(classic, bubble1, bubble2, work):
     """Return the 2 MiB image and Part 2's symbols. Classic is in banks $00-$3F, Part 1 in $40-$47 and $58,
-    Part 2 in $60-$69, the menu in $6A."""
+    Part 2 in $60-$69 and $6B, the menu in $6A."""
     rom = bytearray(classic.ljust(SIZE, b"\xff"))
     if set(rom[:0x40]) | set(rom[0x68:0x100]) | set(rom[part1.HOST_ORG:part2.LIMIT]) != {0}:
         raise ValueError("Classic uses space this needs")
@@ -40,10 +40,11 @@ def combine(classic, bubble1, bubble2, work):
     for start, end in ((0, 0x40), (part1.HOST_ORG, names1["host_end"])):
         rom[start:end] = first[start:end]
 
-    code, banks, order, names2 = part2.build(bubble2, work)
+    code, banks, extra, names2 = part2.build(bubble2, work)
     rom[part2.ORIGIN:part2.ORIGIN + len(code)] = code
     rom[part2.FIRST_BANK * BANK:part2.FIRST_BANK * BANK + len(banks)] = banks
-    rom[part2.ORDER_BANK * BANK:(part2.ORDER_BANK + 1) * BANK] = order
+    for bank, image in extra.items():
+        rom[bank * BANK:(bank + 1) * BANK] = image
 
     (work / "menu_data.inc").write_text(menu_art.assembly(classic, bubble1, bubble2))
     entries = {"MENUBANK": MENU_BANK, "BB1_ENTRY": names1["host_launcher"], "BB1_VBLANK": part1.VBLANK,

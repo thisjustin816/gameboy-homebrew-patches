@@ -8,9 +8,6 @@ DEF TL    EQU $FF00+HB+1
 DEF TH    EQU $FF00+HB+2
 DEF JT    EQU $FF00+HB+3
 DEF MODE  EQU $FF00+HB+6
-DEF SBG   EQU $FF00+HB+7
-DEF SO0   EQU $FF00+HB+8
-DEF SO1   EQU $FF00+HB+9
 DEF BANKV EQU $CE73
 DEF ROMB  EQU $2100
 
@@ -144,77 +141,35 @@ bb2_setb::
     res 6,a
     ret
 
-; Once a frame, after the VBlank handler: bring the color palettes in line with BGP, OBP0, OBP1 and the BG enable bit.
-MACRO pal_poll
-    ldh a,[$FF40]
-    rrca
+; Colors (part2_color.asm). The first four are called from the VBlank handler, which has interrupts off.
+DEF COLOR EQU V0+$0B
+bb2_packet::                 ; the game's map writer, then the same places' palettes
+    push de
+    call R_3FB8
+    pop de
+    ld hl,color_map
+    jr bb2_far
+bb2_blocks::
+    ld hl,color_blocks
+    jr bb2_far
+bb2_graphics::
+    call bb2_copy_c
+    ld hl,color_graphics
+bb2_far:
+    ld a,COLOR
+    ld [ROMB],a
+    call bb2_hl
+    map_logical
+    ret
+bb2_hl:
+    jp hl
+bb2_frame::                  ; once a frame, after the VBlank handler
+    ld a,COLOR
+    ldh [MODE],a
+    ld hl,color_frame
+    call bb2_far
     ld a,0
-    jr nc,.off
-    ldh a,[$FF47]
-.off:
-    ld b,a
-    ldh a,[SBG]
-    cp b
-    call nz,bb2_pal_bg
-    ldh a,[$FF48]
-    ld b,a
-    ldh a,[SO0]
-    cp b
-    call nz,bb2_pal_o0
-    ldh a,[$FF49]
-    ld b,a
-    ldh a,[SO1]
-    cp b
-    call nz,bb2_pal_o1
-ENDM
-MACRO in_blank       ; give up until the next frame unless there is time before the next line is drawn
-    ldh a,[$FF44]
-    cp 144
-    ret c
-    cp 153
-    ret nc
-ENDM
-bb2_pal_bg:
-    in_blank
-    ld a,b
-    ldh [SBG],a
-    ld c,$68
-    jr bb2_pal0
-bb2_pal_o1:
-    in_blank
-    ld a,b
-    ldh [SO1],a
-    ld a,$88
-    jr bb2_palo
-bb2_pal_o0:
-    in_blank
-    ld a,b
-    ldh [SO0],a
-    ld c,$6A
-bb2_pal0:
-    ld a,$80
-    jr bb2_palw
-bb2_palo:
-    ld c,$6A
-bb2_palw:
-    ldh [c],a
-    inc c
-    ld e,4
-.color:
-    ld a,b
-    and 3
-    add a
-    add LOW(bb2_grays)
-    ld l,a
-    ld h,HIGH(bb2_grays)
-    ld a,[hl+]
-    ldh [c],a
-    ld a,[hl]
-    ldh [c],a
-    srl b
-    srl b
-    dec e
-    jr nz,.color
+    ldh [MODE],a
     ret
 
 ; Wait for line $91 to turn the screen off. The original tests for that line alone; with its interrupts on, a VBlank handler

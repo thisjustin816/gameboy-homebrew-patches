@@ -282,9 +282,18 @@ def part2_ram(pair):
     for at in pair.differences(RAM, 0xF80).tolist():
         own, port = (int(machine.memory(RAM)[at]) for machine in pair.machines)
         attribute = at % 4 == 3 and at < 0xA0 or 0x301 <= at < 0x329
-        if at not in PART2_FREE and not (attribute and same_attribute(own, port)):
+        if at not in PART2_FREE and not (attribute and own & 0xF8 == port & 0xF8):      # the low bits are the color palette
             found.append(f"${0xC000 + at:04X}")
     return found
+
+
+def part2_colors(machine):
+    """Part 2 keeps a palette for each background tile. Every cell of its two maps must have its tile's palette."""
+    work, video = machine.memory(RAM), machine.memory(VRAM)
+    for start, stop, table in ((0x1800, 0x1C00, 0x2100), (0x1C00, 0x1C14, 0x2300), (0x1C20, 0x1C34, 0x2300)):
+        if (work[table + video[start:stop].astype(int)] != video[start + 0x2000:stop + 0x2000]).any():
+            return False
+    return True
 
 
 def play_part2(roms, collection, names, args):
@@ -324,6 +333,8 @@ def play_part2(roms, collection, names, args):
                 raise AssertionError(f"stage {number}, frame {frame}: {wrong[:8]}")
         if len(pair.differences(VRAM, 0x2000)) or pair.save_differs():
             raise AssertionError(f"stage {number}: video memory or the save differs")
+        if not part2_colors(pair.port):
+            raise AssertionError(f"stage {number}: a background tile has another tile's palette")
         print(f"part 2, stage {number}: {args.frames} frames equal; {faster} took a VBlank less, {slower} one more", flush=True)
         pair.close()
 

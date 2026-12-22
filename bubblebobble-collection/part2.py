@@ -5,14 +5,16 @@ most often go to the free part of $0000-$3FFF. The rest runs at $4000 from a cop
 two switch banks on the way (part2_host.asm). part2_map.py says which routine goes where."""
 import re
 
+import part2_color
 import part2_map as at
 from tools import BANK, HERE, LENGTH, assemble
 
 MD5 = "f2ef3b62b6859cc89bbb8494bb4057b2"
 FIRST_BANK = 0x60                   # the game's banks 0-8 are ROM banks $60-$68
 ORDER_BANK = FIRST_BANK + 9         # sprite ordering
+COLOR_BANK = FIRST_BANK + 11        # palettes
 ORIGIN, LIMIT = 0x1F78, 0x3E00      # its part of $0000-$3FFF
-BURN = 180                          # see part2_host.asm
+BURN = 101                          # see part2_sprites.asm
 
 JUMPS = {0xC3, 0xC2, 0xCA, 0xD2, 0xDA, 0xCD, 0xC4, 0xCC, 0xD4, 0xDC}    # JP and CALL
 SHORT_JUMPS = {0x18: "jr", 0x20: "jr nz,", 0x28: "jr z,", 0x30: "jr nc,", 0x38: "jr c,"}
@@ -34,6 +36,7 @@ STAGE_OBJECT_STARTS = ((0x408E, 0x1D95), (0x4090, 0x1E12))      # the two fixed-
 # Routines that need more room than they had: placed elsewhere in the copy
 MOVED = (0x0839, 0x095F, 0x09BB, 0x0DA7, 0x0DE2, 0x1E3E, 0x1116, 0x329C)
 
+MAP_WRITES = 0x02CF, 0x02F5, 0x0314, 0x031A      # calls to the map writer at $3FB8 in the VBlank handler
 STUBS = 0x2E94, 0x2F22              # scene tables: data for the copied code
 CALL_JP_HL = 0x020F, 0x2E8B         # JP HL that can go to either bank
 LOAD_POINTER = 0x2E76, 0x2E81       # LD A,[HL+] / LD H,[HL] / LD L,A through either bank
@@ -93,14 +96,9 @@ def db(data):
     return "    db " + ",".join(f"${value:02X}" for value in data)
 
 
-def second_palette(rom):
-    """Sprites on the Game Boy's second object palette (attribute bit 4) also need Game Boy Color palette 1 (bit 0)."""
+def object_attributes(rom):
+    """Leave room for a Game Boy Color palette number in the sprite lists' attributes."""
     rom = bytearray(rom)
-    for address in (0x05A9, 0x1B2D, 0x4000 + 0x2FBC, 0x4000 + 0x3028, 0x4000 + 0x30EE):
-        expect(rom, address, "10")
-        rom[address] = 0x11
-    expect(rom, 0x5E98, "217bc1097ee608871807" + "7ee602cb3fcb37")
-    rom[0x5E98:0x5EA9] = bytes.fromhex("217bc1097ee608" + "1804" + "00" + "7ee602" + "28023e11")
     # The sprite table builder ORs these four lists' attributes in unmasked: drop the low bits the original masks off.
     for address in (0x5A26, 0x5A30, 0x5A3A, 0x5A44):
         for offset in (5, 9):
@@ -112,8 +110,8 @@ def second_palette(rom):
 
 
 class Port:
-    def __init__(self, rom):
-        self.rom = second_palette(rom)
+    def __init__(self, rom, color):
+        self.rom, self.color = object_attributes(rom), color
         self.routines, self.kept, self.hot = [], set(), set()
         for group, kept, hot in ((at.KEPT_HOT, 1, 1), (at.KEPT_COLD, 1, 0), (at.COPIED, 0, 0)):
             self.add([(run,) for run in group], kept, hot)
@@ -190,7 +188,13 @@ class Port:
         """(source, first original address after it) where kept code differs from the original, or None."""
         rom = self.rom
         if address == 0x02BB:
-            return "    call bb2_copy_c", address + self.decode(address)[1]
+            return "    call bb2_graphics", address + self.decode(address)[1]
+        if address in MAP_WRITES:
+            expect(rom, address, "cdb83f")
+            return "    call bb2_packet", address + 3
+        if address == 0x035C:       # the end of the routine that draws blocks of 2x2 tiles
+            expect(rom, address, "c9")
+            return "    jp bb2_blocks", address + 1
         if address == 0x3F7C:
             expect(rom, address, "f044fe9120fa")
             return "    call bb2_wait_off", address + 6
@@ -219,7 +223,7 @@ class Port:
             lines.append(f"R_{address:04X}:")
             follows = address + length
             if address == 0x01A9:
-                lines.append("    pal_poll\n    ld a,EVEN\n.even:\n    dec a\n    jr nz,.even    ; evens the frame time out with the original")
+                lines.append("    call bb2_frame\n    ld a,EVEN\n.even:\n    dec a\n    jr nz,.even    ; evens the frame time out with the original")
             if address == 0x0279:
                 lines.append("    ldh a,[MODE]\n    and a\n    jr z,.nomode\n    ld [ROMB],a\n.nomode:")
             change = self.replaced(address)
@@ -292,7 +296,8 @@ class Port:
         rom = self.rom
         self.to_copy, self.from_copy_pieces, self.tables = set(), set(), set()
         self.copy, self.copy_fixes, self.moved_sources = bytearray(rom[:BANK]), [], {}
-        lines = [f"DEF EVEN EQU 1\nDEF BURN EQU {BURN}", "bb2_grays: dw $7FFF,$4E73,$2D6B,$0000 ; must not cross a page"]
+        lines = [f"DEF EVEN EQU 1\nDEF BURN EQU {BURN}"]
+        lines += [f"DEF {name} EQU ${self.color[name]:04X}" for name in ("color_graphics", "color_map", "color_blocks", "color_frame")]
         lines.append((HERE / "part2_host.asm").read_text())
         for routine in self.routines:
             if routine[0] in self.kept:
@@ -454,7 +459,10 @@ class Port:
 
 
 def build(rom, work):
-    """Return (kept code for ORIGIN, the game's banks for FIRST_BANK on, the bank for ORDER_BANK, symbols)."""
-    code, banks, symbols = Port(rom).build(work)
+    """Return (kept code for ORIGIN, the game's banks for FIRST_BANK on, {bank: contents} for the others, symbols)."""
+    (work / "part2_color.inc").write_text(part2_color.data())
+    color, names = assemble(work, "part2_color", (HERE / "part2_color.asm").read_text())
+    code, banks, symbols = Port(rom, names).build(work)
     order, _ = assemble(work, "part2_order", (HERE / "part2_order.asm").read_text())
-    return code, banks, order[BANK:2 * BANK].ljust(BANK, b"\xff"), symbols
+    extra = {bank: image[BANK:2 * BANK].ljust(BANK, b"\xff") for bank, image in ((ORDER_BANK, order), (COLOR_BANK, color))}
+    return code, banks, extra, symbols

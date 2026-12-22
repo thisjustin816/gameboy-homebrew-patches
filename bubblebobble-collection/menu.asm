@@ -119,7 +119,21 @@ menu::
     push af
     call lcd_off
     call clear_video
+    ld a,1                   ; Part 2 leaves some of its maps blank: those tiles get the palette of its text
+    ldh [$FF4F],a
+    ld hl,$9800
+.attributes:
+    ld a,[CHOICE]
+    cp 2
+    ld a,7
+    jr z,.text
     xor a
+.text:
+    ld [hl+],a
+    bit 5,h
+    jr z,.attributes
+    xor a
+    ldh [$FF4F],a
     ldh [$FF42],a
     ldh [$FF4A],a
     ldh [$FF4B],a
