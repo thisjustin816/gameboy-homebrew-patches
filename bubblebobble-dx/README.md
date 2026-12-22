@@ -4,9 +4,9 @@ Builds one Game Boy Color ROM holding three games and a menu:
 
 | Menu | Game | Built from |
 |---|---|---|
-| CLASSIC | Classic Bubble Bobble with the physics and saved password patch | [`classicbubblebobble/`](../classicbubblebobble/) |
 | PART 1 | Bubble Bobble with the missing tile fix and saved password | [`bubblebobble/`](../bubblebobble/) |
 | PART 2 | Bubble Bobble Part 2 with the tearing fix and saved password | [`bubblebobble2/`](../bubblebobble2/) |
+| CLASSIC | Classic Bubble Bobble with the physics and saved password patch | [`classicbubblebobble/`](../classicbubblebobble/) |
 
 Each game runs its own code, not Classic's engine, so each plays as its patched ROM does, but
 Part 2 does not slow down.
@@ -37,7 +37,7 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble DX.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `d4f875962092d6cd36783ffd1b12fb05`,
+The script refuses any other input. The result is 2 MiB with md5 `4ff2402c601b9a56d62f0cc32db83f50`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It is for the Game Boy Color
 and compatible consoles only: a Game Boy shows a message instead.
 

@@ -25,7 +25,7 @@ SRAM = 0x2000
 def choose(machine, game):
     """Start a game from the collection's menu."""
     machine.hold(0, 400)
-    for _ in range(game):
+    for _ in range((game - 1) % 3):      # the menu lists Part 1, Part 2 and Classic
         machine.hold(DOWN, 4)
         machine.hold(0, 4)
     machine.hold(A, 4)

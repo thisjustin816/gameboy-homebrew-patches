@@ -1,7 +1,7 @@
 ; Three-game cartridge: start-up and the game menu.
 ; HRAM $FFD2-$FFD4 holds the running game's VBlank jump; none of the three games uses those bytes.
 DEF VJUMP   EQU $FFD2
-DEF CHOICE  EQU $C000
+DEF CHOICE  EQU $C000            ; line of the menu: Part 1, Part 2, Classic
 DEF HELD    EQU $C001
 DEF DMA     EQU $FF80            ; sprite copy routine while the menu runs
 
@@ -149,7 +149,12 @@ menu::
     jr nz,.release
 
 ; Leave the machine as the boot ROM does, apart from the logo, then start the game.
-    ld a,[CHOICE]
+    ld a,[CHOICE]            ; Part 1 is game 1, Part 2 is 2 and Classic is 0
+    inc a
+    cp 3
+    jr c,.game
+    xor a
+.game:
     push af
     call lcd_off
     call clear_video
@@ -158,7 +163,7 @@ menu::
     ld hl,$9800
 .attributes:
     ld a,[CHOICE]
-    cp 2
+    dec a
     ld a,7
     jr z,.text
     xor a
@@ -192,7 +197,7 @@ ENDR
     ld a,h
     cp $E0
     jr nz,.ram
-    ld a,b                   ; SRAM bank 0, 1 or 2
+    ld a,b                   ; each game has the SRAM bank with its number
     ld [$4000],a
     ld hl,VJUMP+1
     and a
@@ -263,9 +268,9 @@ show:
     ld c,$6A
     call .eight
     ld a,[CHOICE]            ; last, since the first time this turns the screen on, which closes the color memory
-    cp 2                     ; Part 2's logo shares the second map with the box
+    dec a                    ; Part 2's logo shares the second map with the box
     ld a,%11100111
-    jr c,.map
+    jr nz,.map
     ld a,%11101111
 .map:
     ldh [$FF40],a

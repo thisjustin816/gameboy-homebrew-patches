@@ -3,7 +3,7 @@
 menu_map.py says where the art is; the colors of the two Game Boy logos are chosen here."""
 import menu_map as at
 
-TITLES = ("CLASSIC", "PART 1", "PART 2")
+TITLES = ("PART 1", "PART 2", "CLASSIC")
 MESSAGE = "THIS GAME NEEDS A", "", "GAME BOY COLOR"      # on a Game Boy
 WHITE, BLACK = 0x7FFF, 0x0000
 
@@ -177,7 +177,6 @@ def build(classic, part1, part2):
             palettes += [color for slot in range(8) for color in change.get(slot, base[4 * slot:4 * slot + 4])]
         screens.append((b"".join(color.to_bytes(2, "little") for color in palettes), bytes(table.ljust(160, b"\0")), scroll))
 
-    screen({}, {}, [(s[0], s[1], tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in at.CLASSIC_SPRITES if s[0] != 128], 0)
     screen({LOGO_PALETTE: (WHITE, MAGENTA, SKY, NAVY)}, {}, [], 8 * 13 + middle(pixels[0]))
     shift = middle(pixels[1])
     tint = []
@@ -186,6 +185,7 @@ def build(classic, part1, part2):
     screen({LOGO_PALETTE: (WHITE, MAGENTA, NAVY, BLACK), PART2_PALETTE: (WHITE, GOLD, NAVY, BLACK)},
            {slot: (WHITE, color, color, color) for slot, color in ((3, GREEN), (4, LIGHT_BLUE), (5, PALE), (6, GOLD))},
            tint, 8 * 13 + shift)
+    screen({}, {}, [(s[0], s[1], tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in at.CLASSIC_SPRITES if s[0] != 128], 0)
     return back, front, maps, screens
 
 
