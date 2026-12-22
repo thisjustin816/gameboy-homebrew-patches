@@ -24,7 +24,7 @@ what the patch changes.
 - Otherwise the handler (`$0220`) copies the sprites, does the jobs in `$C102`,
   one for each bit, and reads the buttons. All writes to tiles and maps are
   jobs. Graphics copies are described at `$C15C`, and the map writer is `$3FB8`.
-- The game never uses the timer or `$DA7E`-`$DDFF`, and `$CC00`-`$CCFF` only gets
+- The game never uses `$DA7E`-`$DDFF`, and `$CC00`-`$CCFF` only gets
   cleared at boot. The color patch uses them.
 - `$1A0B`-`$1A45` and `$3F17`-`$3F75` are code that nothing calls.
 - With LCDC bit 0 off, a Game Boy shows white. In color mode that bit only

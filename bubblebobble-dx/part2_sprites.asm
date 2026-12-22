@@ -1,5 +1,5 @@
 ; Part 2's sprite table builder ($519C-$52E5 in the game's bank 6), rewritten to run in ROM0 with bank 6 mapped. It fills the
-; same slots with the same bytes and leaves the same $C16D-$C170, and in the time saved it links the sprites by X for
+; same slots with the same bytes and leaves the same $C16D-$C170, and it links the sprites by X for
 ; bb2_logic_done.
 ; WRAM $DB00: 32 list heads by X/8, right to left within a list, later slots first; $DBFF: a zero that ends them; $DC00: next
 ; links. A link names slot*4+1; $FF ends a list. $DBF0 = links complete, $DBF3 = heads clean.
@@ -7,7 +7,7 @@ DEF BY_   EQU $FFF3
 DEF ATTR_ EQU $FFF1
 DEF END_  EQU $FFF2
 DEF LINK  EQU $FFEC
-DEF LINKTIME EQU 154-40
+DEF LINKTIME EQU 154-20
 ; A = tile, HL = its attributes in the list: write them with the tile's palette (bb2color.asm)
 MACRO object_palette
     push hl
@@ -131,13 +131,15 @@ ENDM
 bb2_build::
     ; Lines gone since VBlank, against what the last table's size says about the rest of the logic and the copy.
     ld hl,$DBF5
-    ld a,[hl]                ; sprites * 4: 5/16 line each, and a fixed part
+    ld a,[hl]                ; sprites * 4: 5/32 line for each of these, and a fixed part
     rrca
     rrca
+    rrca
+    and $1F
     ld b,a
     rrca
     rrca
-    and $0F
+    and $07
     add b
     ld b,a
     ldh a,[$FF44]
@@ -242,23 +244,6 @@ bb2_build::
     add $9D
     add [hl]
     ld [$DBF5],a
-    ld b,a
-    ldh a,[LINK]
-    and a
-    jr nz,.timed
-    ld a,b                   ; unlinked: take the time the original takes, which is less of a lead for each sprite
-    rrca
-    ld c,a
-    rrca
-    rrca
-    and $1F
-    add c
-    cpl
-    add BURN
-.burn:
-    dec a
-    jr nz,.burn
-.timed:
     ld a,[hl+]
     ld d,[hl]
     ld e,a

@@ -29,7 +29,7 @@ def compile_core(sameboy, work):
     for name, result, *arguments in (
             ("open_machine", pointer, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int), ("close_machine", None, pointer),
             ("add_hook", ctypes.c_int, pointer, number), ("hook_hits", number, pointer, ctypes.c_int), ("dots", long, pointer),
-            ("clock_bank", None, pointer, number), ("restart_div", None, pointer), ("pixels", pointer, pointer), ("run", ctypes.c_int, pointer, ctypes.c_int, number),
+            ("restart_div", None, pointer), ("pixels", pointer, pointer), ("run", ctypes.c_int, pointer, ctypes.c_int, number),
             ("press", None, pointer, ctypes.c_int), ("peek", ctypes.c_uint8, pointer, ctypes.c_uint16),
             ("poke", None, pointer, ctypes.c_uint16, ctypes.c_uint8), ("memory", pointer, pointer, ctypes.c_int, pointer), ("take_sound", number, pointer, pointer)):
         function = getattr(core, name)

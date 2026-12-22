@@ -1,5 +1,5 @@
 ; Part 2's animation steppers, $52E6 (objects 0-19) and $5356 (objects 20-39) in the game's bank 6: the same work with the
-; loop counter in a register, in the space of the old sprite table builder. The time saved pays for sprite ordering.
+; loop counter in a register, in the space of the old sprite table builder.
 SECTION "anim6",ROMX[$519C],BANK[1]
 anim_low::
     ld hl,$C171

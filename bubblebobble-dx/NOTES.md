@@ -41,13 +41,15 @@ the sprite copy itself, so its call goes to the host's sprite copy too.
 ## Part 2
 
 `part2.py`, `part2_map.py`. Part 2 often uses most of a frame, so a bank switch for each call would
-slow it down. The routines that run most, about 7.5 KB, stay in $1F78-$3DFC. The others run from a
+cost too much. The routines that run most, about 7.5 KB, stay in $1F78-$3DFC. The others run from a
 copy at $4000. `part2_map.py` lists which is which. The list came from counting calls between
 routines in recorded play and picking the set with the fewest bank switches that fits.
 
-Two pieces of the game are faster than the original, to pay for bank switches and sprite ordering:
-the playfield lookup at $2398 and the coordinate loops at 1:$40FE. Both leave the same results in
-memory. `BURN` and `EVEN` in `part2.py` even out the remaining difference.
+The processor runs at double speed. That pays for the bank switches, the colors and the sprite
+ordering, and it removes the slowdowns: the original often needs more than one frame for its logic,
+and at double speed that fits in one. The game takes its pace from VBlank, so nothing else gets
+faster. Two pieces of the game are also faster than the original, with the same results in memory:
+the playfield lookup at $2398 and the coordinate loops at 1:$40FE.
 
 ## Game Boy behavior on a Game Boy Color
 
@@ -120,8 +122,7 @@ those games:
 | Part 1, rounds 1 to 100 cleared in a row, in 20 parts | Memory, video memory and sound equal in every frame |
 | Part 1, losing, the bad ending and the title, 4 runs of 6,000 frames | The same |
 | Part 1, the 38 item effects, 600 frames each | The same |
-| Part 2, 80 stages, 300 frames each | Memory, sprites and video memory equal in every frame. Of 24,000 frames, 52 took a VBlank less than the original and 42 took one more |
-| Part 2, title, password, losing, the story scenes, and 12 stages of each world cleared in a row | Memory, sound and save equal. The sound was a VBlank off for a while after losing once, as in the gray build |
+| Part 2, 80 stages, 300 frames each | Memory, sprites and video memory equal in every frame. The original slowed down in 264 of 24,000 frames, and this in none |
 
 The same runs were searched for writes to video memory that the LCD ignored. Part 1 in the collection
 lost none. Part 2 fills some tiles past the end of VBlank in one transition between stages, in the

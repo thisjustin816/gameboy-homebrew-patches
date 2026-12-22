@@ -11,7 +11,7 @@ color for the Game Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `f2ef3b62b6859cc89bbb8494bb4057b2` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `8eb861e5eadf385a6f9ad34133695b41` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `6d92b400585e621c06d2bd14d5012cf8` |
 
 Apply one of them, not both. They use the same save.
 
@@ -111,18 +111,18 @@ sprites, and eight for each world's background. The colors are the ones Classic
 Bubble Bobble uses. The art is the original's. On a Game Boy, the game stays in
 its four shades.
 
-**Speed.** The game often needs more than one frame for its logic, and those
-slowdowns are part of how it plays. The color patch runs the processor at double
-speed, so the colors take no time from the game. It times each frame's logic
-and ends it when the original would, so the slowdowns stay where they were.
+**Speed.** The original slows down when a lot is going on, because its logic then
+needs more than one frame. The color patch runs the processor at double speed,
+so the logic fits in one frame and the colors take no time from the game. The
+game takes its pace from VBlank, so nothing else gets faster. A Game Boy has no
+double speed and slows down as before.
 
 | Where | Change |
 |---|---|
-| Bank 9 | The colors, the sprite order and the timing, in an unused bank |
-| VBlank handler `$023F` | Starts the timer |
+| Bank 9 | The colors and the sprite order, in an unused bank |
 | VBlank handler `$0242`-`$0274` | The same jobs in shorter code, then the palettes |
 | `$02BB`, `$02CF`, `$02F5`, `$0314`, `$031A` | After a graphics copy or a map write, sets the palettes of the same tiles |
-| End of the logic `$0211` | Copies the sprites in left-to-right order with their palettes, because the leftmost sprite is in front on a Game Boy, then waits until the original's logic would end |
+| End of the logic `$0211` | Copies the sprites in left-to-right order with their palettes, because the leftmost sprite is in front on a Game Boy |
 | Boot `$015C` | Sets up the colors and double speed |
 | `$1A0B`-`$1A45`, `$3F17`-`$3F75` | The calls to bank 9, over two pieces of code that the game never runs |
 | Header `$0143` | Game Boy Color supported |
@@ -146,7 +146,7 @@ replaces, confirms nothing else jumps into the retired scroll routine, and
 rebuilds the same IPS. The tearing fix is `bb2scroll.asm` and the save is
 `bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py). The colors
 are `bb2color.py` and `bb2color.asm`, which the
-[collection](../bubblebobble-collection/) shares, and `bb2colorhome.asm` ties
+[collection](../bubblebobble-dx/) shares, and `bb2colorhome.asm` ties
 them into this ROM.
 
 ## How it was tested
@@ -234,9 +234,10 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
   of each frame's logic, the sprites, video memory and the save are equal. On a
   Game Boy Color, every background tile has its own palette, and the sprites are
   in left-to-right order wherever no line has more than 10.
-- **Speed.** Of 24,000 frames as a Game Boy Color, 30 took one VBlank less than
-  the plain patch and 27 one more. As a Game Boy, 10 took less and 26 more. In
-  stage 69, the slowest one measured, both versions slow down in 31 of 300 frames.
+- **Speed.** Of 24,000 frames as a Game Boy Color, the plain patch slows down in
+  264 and the color patch in none. As a Game Boy, 263 and 272. A run of 600 frames
+  of every stage had seven frames that took two VBlanks at either speed, because
+  the game itself waits for the second one.
 - **Longer play.** The title, the menus, losing, four story scenes, and runs that
   clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77
   through the ending: memory, sound and the save are equal, on both consoles.
@@ -246,7 +247,7 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
   between stages, where the game writes tiles after VBlank has ended.
 - **Another emulator.** The title, the story and stage 1 also look right in PyBoy
   2.8.1, in color and in gray.
-- **Controls.** The checks fail on a build without the timing, on one without the
+- **Controls.** The checks fail on a build without the
   background palettes and on one without the sprite order.
 - **IPS.** A separate IPS reader turns stock into the ROM with the md5 above.
 

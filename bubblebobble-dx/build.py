@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put Classic Bubble Bobble, Bubble Bobble and Bubble Bobble Part 2 in one Game Boy Color ROM with a menu.
 
-    python3 build.py CLASSIC PART1 PART2 -o "Bubble Bobble Collection.gbc"
+    python3 build.py CLASSIC PART1 PART2 -o "Bubble Bobble DX.gbc"
 
 The three inputs are the patched ROMs from this repository's classicbubblebobble, bubblebobble and bubblebobble2 folders."""
 import argparse
@@ -23,7 +23,8 @@ from tools import BANK                                # noqa: E402
 CLASSIC_MD5 = "2c4c0b9cc0c106051fb195e4ed3365d9"
 SIZE = 0x200000
 MENU_BANK = 0x6A
-OFF_ROM_SIZE, OFF_RAM_SIZE = 0x148, 0x149
+OFF_TITLE, OFF_ROM_SIZE, OFF_RAM_SIZE = 0x134, 0x148, 0x149
+TITLE = b"BUBBOBDX"
 
 
 def combine(classic, bubble1, bubble2, work):
@@ -55,6 +56,7 @@ def combine(classic, bubble1, bubble2, work):
         rom[start:end] = menu[start:end]
     rom[MENU_BANK * BANK:(MENU_BANK + 1) * BANK] = menu[BANK:2 * BANK].ljust(BANK, b"\xff")
 
+    rom[OFF_TITLE:OFF_TITLE + len(TITLE)] = TITLE
     rom[OFF_ROM_SIZE], rom[OFF_RAM_SIZE] = 6, 3         # 2 MiB, 32 KiB
     rom[OFF_HDR_SUM] = header_checksum(rom)
     rom[OFF_GLOBAL_SUM:OFF_GLOBAL_SUM + 2] = global_checksum(rom).to_bytes(2, "big")

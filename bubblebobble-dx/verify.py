@@ -100,10 +100,10 @@ def play_part2(roms, collection, names, args):
     for number in args.rounds or range(1, 81):
         pair = Game(roms[2], collection, 2, (bb2compare.HOOKS, (names["R_0220"], names["R_021A"])), bb2compare.save(number))
         bb2compare.start(pair, number)
-        faster, slower = bb2compare.play(pair, number, args.frames, ordered=False)
+        before, after = bb2compare.play(pair, number, args.frames)
         if pair.save_differs():
             raise AssertionError(f"stage {number}: the save differs")
-        print(f"part 2, stage {number}: {args.frames} frames equal; {faster} took a VBlank less, {slower} one more", flush=True)
+        print(f"part 2, stage {number}: {args.frames} frames equal; slow frames: {before} before, {after} after", flush=True)
         pair.close()
 
 

@@ -6,8 +6,8 @@
 DEF OUT EQU $CC00
 SECTION "order",ROMX[$4000],BANK[1]
 order::
-    call .lines_left         ; the copy takes up to 14 lines
-    cp 15
+    call .lines_left         ; the copy takes up to 7 lines
+    cp 8
     ret c
     ld hl,$C16D              ; sprites * 4 = first free slot from below + slots used from above
     ld a,[hl+]
@@ -82,7 +82,7 @@ ENDR
     cp 44
     jr c,.fits               ; 10 or fewer
     call .lines_left
-    cp 12
+    cp 6
     jp c,.verdict            ; no time to count: as in the last frame
     ld hl,$DB80
     ld e,3
@@ -134,7 +134,7 @@ ENDR
     jr .judge
 .crowded:                    ; a band of 8 lines is crowded: count single lines if there is time
     call .lines_left
-    cp 26
+    cp 13
     ld a,1
     jr c,.judge
     ld h,$DD

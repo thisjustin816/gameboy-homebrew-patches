@@ -252,7 +252,7 @@ def patch(rom_bytes, verbose=True, color=False):
     add_save(rom, rom_bytes, profile, body_end, say)
     if color:
         from colorize import colorize
-        rom = bytearray(colorize(bytes(rom), labels["vblank_scroll"]))
+        rom = bytearray(colorize(bytes(rom)))
         rom[OFF_HDR_SUM] = header_checksum(rom)
         say("added the colors")
     g = global_checksum(rom)

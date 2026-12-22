@@ -64,28 +64,28 @@ def drawn(machine):
     return sorted((y, x, tile, attribute & 0xF0) for y, x, tile, attribute in machine.sprites() if 0 < y < 160 and 0 < x < 168)
 
 
-def play(pair, number, frames, in_color=True, ordered=True):
-    """Play a stage with random buttons. Return how many frames of logic took the second copy a VBlank less, and one more. ordered:
-    check the order of its sprites."""
-    faster = slower = 0
+def play(pair, number, frames, in_color=True):
+    """Play a stage with random buttons. Return how many frames of logic took each copy more than one VBlank. In color the second copy
+    runs at double speed, so it has to be rid of nearly all of them. On a Game Boy it has to slow down where the first one does."""
+    slow, uneven = [0, 0], 0
     for frame, keys in zip(range(frames), buttons(number - 1)):
         before = [machine.hook_hits(0) for machine in pair.machines]
         pair.step(keys, hook=1)
-        own, port = (machine.hook_hits(0) - count for machine, count in zip(pair.machines, before))
-        faster, slower = faster + (port < own), slower + (port > own)
+        taken = [machine.hook_hits(0) - count for machine, count in zip(pair.machines, before)]
+        slow, uneven = [count + (blanks > 1) for count, blanks in zip(slow, taken)], uneven + (taken[0] != taken[1])
         for address in range(0xFF8A, 0xFF91):           # the button state, whichever VBlank read it
             pair.port.poke(address, pair.own.peek(address))
         wrong = ram(pair)
         if drawn(pair.own) != drawn(pair.port):
             wrong.append("sprites")
-        if in_color and ordered and not pair.port.in_order():
+        if in_color and not pair.port.in_order():
             wrong.append("sprites out of order")
         if wrong:
             raise AssertionError(f"stage {number}, frame {frame}: {wrong[:8]}")
-    if faster + slower > frames / 20:
-        raise AssertionError(f"stage {number}: the speed differs in {faster + slower} frames")
+    if in_color and slow[1] > frames / 100 or not in_color and uneven > frames / 20:
+        raise AssertionError(f"stage {number}: {slow} slow frames, and {uneven} that took a different time")
     if len(pair.differences(VRAM, 0x2000)):
         raise AssertionError(f"stage {number}: video memory differs")
     if in_color and not colored(pair.port):
         raise AssertionError(f"stage {number}: wrong palettes")
-    return faster, slower
+    return slow

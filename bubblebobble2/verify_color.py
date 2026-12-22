@@ -14,7 +14,6 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "common")]
 
 import bb2compare                                               # noqa: E402
-from colorize import COLOR_BANK                                 # noqa: E402
 from sameboy import CART, Machine, Pair, compile_core           # noqa: E402
 
 
@@ -36,13 +35,12 @@ def main():
         compile_core(args.sameboy, Path(folder))
         for number in args.stages:
             machines = [Machine(path.read_bytes(), bb2compare.save(number), color=not args.gray) for path in (args.plain, args.color)]
-            machines[1].clock_bank(COLOR_BANK)
             pair = Pair(*machines, [bb2compare.HOOKS] * 2)
             bb2compare.start(pair, number)
-            faster, slower = bb2compare.play(pair, number, args.frames, not args.gray)
+            before, after = bb2compare.play(pair, number, args.frames, not args.gray)
             if len(pair.differences(CART)):
                 raise AssertionError(f"stage {number}: the save differs")
-            print(f"stage {number}: {args.frames} frames equal; {faster} took a VBlank less, {slower} one more", flush=True)
+            print(f"stage {number}: {args.frames} frames equal; slow frames: {before} before, {after} after", flush=True)
             pair.close()
     print("ALL PASS")
 

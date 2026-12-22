@@ -16,7 +16,7 @@ boot::                       ; A = $11 on a Game Boy Color
     inc l
     ld [hl],$02
     cp $11
-    jp nz,$0150              ; Classic shows its own message on a Game Boy
+    jp nz,$0150              ; a Game Boy goes straight to Classic, the only game here made for both
     ld a,MENUBANK
     ld [$2000],a
     jp menu
@@ -163,7 +163,16 @@ ENDR
     ld hl,VJUMP+1
     and a
     jr z,.classic
-    dec a
+; Double speed for the two Game Boy games: it pays for the colors and the sprite ordering, and Part 2's logic fits in one frame.
+; Both games take their pace from VBlank.
+    xor a
+    ldh [$FFFF],a
+    ld a,$30
+    ldh [$FF00],a
+    ld a,1
+    ldh [$FF4D],a
+    stop
+    dec b
     jr z,.first
     ld a,LOW(BB2_VBLANK)
     ld [hl+],a

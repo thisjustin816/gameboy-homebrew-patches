@@ -15,7 +15,7 @@ typedef struct {
     uint32_t hook[HOOKS], hits[HOOKS], hooks;
     int wanted;
     bool stopped;
-    uint32_t div_reads, clock_bank;
+    uint32_t div_reads;
     uint32_t log[LOG], logged;
 } Machine;
 
@@ -39,13 +39,11 @@ static void execute(GB_gameboy_t *gb, uint16_t pc, uint8_t opcode)
     }
 }
 
-/* Both games of a pair see the same sequence of DIV values, so that their random numbers agree. Code in clock_bank sees the real
-   ones. */
+/* Both games of a pair see the same sequence of DIV values, so that their random numbers agree. */
 static uint8_t read_memory(GB_gameboy_t *gb, uint16_t address, uint8_t data)
 {
     Machine *m = GB_get_user_data(gb);
     if (address != 0xFF04) return data;
-    if (m->clock_bank && gb->mbc_rom_bank == m->clock_bank && gb->pc >> 14 == 1) return data;
     uint32_t n = m->div_reads++;
     return (n * 0x9D + 0x35) ^ (n >> 3);
 }
@@ -86,7 +84,6 @@ void close_machine(Machine *m) { GB_free(m->gb); GB_dealloc(m->gb); free(m->boot
 int add_hook(Machine *m, uint32_t rom_offset) { m->hook[m->hooks] = rom_offset; return m->hooks++; }
 uint32_t hook_hits(Machine *m, int hook) { return m->hits[hook]; }
 uint64_t dots(Machine *m) { return m->dots; }
-void clock_bank(Machine *m, uint32_t bank) { m->clock_bank = bank; }
 void restart_div(Machine *m) { m->div_reads = 0; }
 const uint32_t *pixels(Machine *m) { return m->pixels; }
 

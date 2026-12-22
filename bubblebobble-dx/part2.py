@@ -15,7 +15,6 @@ FIRST_BANK = 0x60                   # the game's banks 0-8 are ROM banks $60-$68
 ORDER_BANK = FIRST_BANK + 9         # sprite ordering
 COLOR_BANK = FIRST_BANK + 11        # palettes
 ORIGIN, LIMIT = 0x1F78, 0x3E00      # its part of $0000-$3FFF
-BURN = 101                          # see part2_sprites.asm
 
 JUMPS = {0xC3, 0xC2, 0xCA, 0xD2, 0xDA, 0xCD, 0xC4, 0xCC, 0xD4, 0xDC}    # JP and CALL
 SHORT_JUMPS = {0x18: "jr", 0x20: "jr nz,", 0x28: "jr z,", 0x30: "jr nc,", 0x38: "jr c,"}
@@ -224,7 +223,7 @@ class Port:
             lines.append(f"R_{address:04X}:")
             follows = address + length
             if address == 0x01A9:
-                lines.append("    call bb2_frame\n    ld a,EVEN\n.even:\n    dec a\n    jr nz,.even    ; evens the frame time out with the original")
+                lines.append("    call bb2_frame")
             if address == 0x0279:
                 lines.append("    ldh a,[MODE]\n    and a\n    jr z,.nomode\n    ld [ROMB],a\n.nomode:")
             change = self.replaced(address)
@@ -297,8 +296,7 @@ class Port:
         rom = self.rom
         self.to_copy, self.from_copy_pieces, self.tables = set(), set(), set()
         self.copy, self.copy_fixes, self.moved_sources = bytearray(rom[:BANK]), [], {}
-        lines = [f"DEF EVEN EQU 1\nDEF BURN EQU {BURN}"]
-        lines += [f"DEF {name} EQU ${self.color[name]:04X}" for name in ("color_graphics", "color_map", "color_blocks", "color_frame")]
+        lines = [f"DEF {name} EQU ${self.color[name]:04X}" for name in ("color_graphics", "color_map", "color_blocks", "color_frame")]
         lines.append((HERE / "part2_host.asm").read_text())
         for routine in self.routines:
             if routine[0] in self.kept:
@@ -452,7 +450,7 @@ class Port:
         for address, name in ((0x192E6, "anim_low"), (0x19356, "anim_high")):
             expect(banks, address, "21")
             jump(address, names[name])
-        # Two loops over 39 coordinates: the same reads and writes, unrolled. This pays for part of the sprite ordering.
+        # Two loops over 39 coordinates: the same reads and writes, unrolled.
         expect(banks, 0x40FE, "21dac21112c20e27fa67c1d608472a9012130d20f921b2c211eac10e27fa68c1d610472a9012130d20f9c9")
         call = b"\xcd" + symbols["bb2_shift39"].to_bytes(2, "little")
         loops = bytes.fromhex("11dac22112c2fa67c1d60847") + call + bytes.fromhex("11b2c221eac1fa68c1d61047") + call + b"\xc9"

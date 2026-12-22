@@ -477,18 +477,6 @@ host_launcher::
     ld a,$01
     ld [MBC5_RAM],a
     ldh [H_LOG],a
-    ; Double speed makes up for the colors and the sprite ordering. The game takes its time from the LCD.
-    ldh a,[$FF4D]
-    rlca
-    jr c,.fast
-    xor a
-    ldh [$FFFF],a
-    ld a,$30
-    ldh [$FF00],a
-    ld a,1
-    ldh [$FF4D],a
-    stop
-.fast:
     ld a,V0
     ld [MBC5_ROM],a
     jp $4150
