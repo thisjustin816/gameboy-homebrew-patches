@@ -3,7 +3,7 @@
 A tile's palette goes with its graphics, so it is listed by where the graphics are in the ROM. The colors are the ones Classic
 Bubble Bobble uses. Pieces of one background share a color where their tiles meet."""
 
-WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+from palettes import BLACK, WHITE, color, tiles
 
 # Object palettes. Color 0 is clear. A boss that is hit flashes in FLASH.
 OBJECTS = {
@@ -110,17 +110,6 @@ SPRITES = (
     (5, 0x7820, 0x28, {None: "orange", 2: "hood", 3: "hood", 6: "robot", 7: "pink", 9: "green"}),
 )
 BANK_TILES = 0x400
-
-
-def tiles(ranges):
-    for part in ranges.split(","):
-        first, _, last = part.partition("-")
-        yield from range(int(first, 16), int(last or first, 16) + 1)
-
-
-def color(rgb):
-    red, green, blue = (round(value * 31 / 255) for value in rgb)
-    return red | green << 5 | blue << 10
 
 
 def tables():

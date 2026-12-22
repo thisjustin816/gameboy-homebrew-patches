@@ -12,7 +12,10 @@ Each game runs its own code, not Classic's engine, so each plays as its patched 
 Up and down pick a game, and A or START starts it. To get back to the menu, power cycle.
 Each game keeps its saved password in its own part of the cartridge's save memory.
 
-Part 2 is in full color, with Classic's colors. Part 1 is shown in shades of gray for now.
+Part 1 and Part 2 are in full color, with Classic's colors on their own art.
+
+Part 1 draws whole bubbles. The original draws half of each bubble in one frame and the other half in
+the next. Here bubbles take turns only when too many sprites are on one line.
 
 No ROMs are included. Patch each game first, then check it against this table:
 
@@ -30,7 +33,7 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble Collection.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `15e61190b709fcfeca48e03c5bb211cf`,
+The script refuses any other input. The result is 2 MiB with md5 `cc9b7f34728ee6acf0a361a375ff7540`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It needs a Game Boy Color or
 compatible: on a Game Boy, Classic shows its own message.
 
@@ -52,7 +55,7 @@ It needs NumPy and clang. Name `classic`, `part1`, `columns`, `part2` or `saves`
 | Check | Compared |
 |---|---|
 | `classic` | All memory, the picture, sound writes and the save |
-| `part1`, all 100 rounds | Work memory, video memory, sprites, sound writes and the save |
+| `part1`, all 100 rounds | Work memory, video memory, sound writes and the save, that every character is drawn and every bubble is whole or has no room, and the palettes |
 | `columns` | That Part 1 draws every tile of a column that starts late |
 | `part2`, all 80 stages | Work memory at the end of each frame's logic, then video memory, the save, and that each background tile has its own palette |
 | `saves` | That a game changes its own save memory only |

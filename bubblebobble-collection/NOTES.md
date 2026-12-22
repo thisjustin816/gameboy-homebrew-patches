@@ -17,6 +17,7 @@ leaves $1665-$3DFF of it unused, and the start-up code at $0068-$00FF.
 | $69 | Part 2's sprite ordering |
 | $6A | The menu |
 | $6B | Part 2's colors |
+| $6C | Part 1's colors, sprite table and sprite ordering |
 
 | SRAM bank | Holds the saved password of |
 |---|---|
@@ -29,7 +30,7 @@ jump to the chosen game's handler there.
 
 ## Part 1
 
-`part1.py`. The game runs from bank $40 at $4000. A host in $1665-$1F77 does what needs another
+`part1.py`. The game runs from bank $40 at $4000. A host in $1665-$1ED9 does what needs another
 bank: it maps the bank, does the read or makes the call, and maps bank $40 again. `part1.py` follows
 the game's code from its entry points to find every call between banks, and patches the places that
 read data from a switched bank.
@@ -53,11 +54,38 @@ memory. `BURN` and `EVEN` in `part2.py` even out the remaining difference.
 - **Sprite priority.** A Game Boy draws the sprite with the lowest X on top. A Game Boy Color in
   color mode goes by position in the sprite table. The collection sorts the sprites by X for both
   games before each sprite copy.
-- **Palettes in Part 1.** Writes to the Game Boy palette registers also set the Game Boy Color
-  palettes, so fades work. Sprites on the second object palette get attribute bit 0 as well as bit 4.
-  That is the only difference `verify.py` allows in sprite attributes.
+- **Fades.** In Part 1, writes to the Game Boy palette registers also change the Game Boy Color
+  palettes, so fades and flashes work.
 - **Part 2 writes through a bad pointer** in one place. On an MBC1 nothing happened. An MBC5 would
   switch its save bank, so the write goes to closed SRAM.
+
+## Part 1's colors
+
+[`bb1color.py`](../bubblebobble/bb1color.py) lists the palettes and what uses them, and
+[`bb1color.asm`](../bubblebobble/bb1color.asm) applies them. A sprite's palette goes with its graphics' place in the ROM, and is noted when the game copies them. A background
+tile's palette goes with its number. The EXTEND, spirit and ending scenes have tables of their own.
+
+Attributes for both background maps are written before the screen goes on, and after each tile queue
+in VBlank.
+
+The processor runs at double speed in this game, which makes up for the time that the colors, the
+sprite table and the sprite ordering take. The game takes its timing from the LCD, so it plays at the
+original's speed. A new screen can load a frame or so faster.
+
+The sixth to eighth object palettes do more than one job. The second object palette of the original
+marks angry enemies, which turn pink, the marker on the password screen, and bosses. A boss uses the
+palette that the green enemies have in other rounds.
+
+## Part 1's bubbles
+
+The game lists 18 characters and up to 22 bubbles of two sprites each, or 20 and 20 in a boss round.
+That is more than the 40 that fit, so the original draws the left half of every bubble in one frame
+and the right half in the next. `build` in `bb1color.asm` draws every character, then whole bubbles
+while they fit on their lines and in the table. A bubble left out is the first in line for the next
+frame. Characters never wait for a bubble. Counting lines exactly takes time, so it is done for up to
+10 bubbles in a frame, after a quick count in bands of eight lines.
+
+The empty corners of a boss's rectangle are left out of the table, which leaves room for bubbles.
 
 ## Part 2's colors
 
@@ -81,17 +109,17 @@ collection is built. `menu_map.py` holds their addresses and colors, and no game
 
 ## Measurements
 
-SameBoy 1.0.5, Game Boy Color E, with `verify.py` and longer scripted runs. The
-Classic and Part 1 runs used gray builds that run the same code for those games as the ROM with md5
-`15e61190b709fcfeca48e03c5bb211cf`. The `columns` check and Part 1's 100 rounds were compared with v1.1
-of its patch, and the other Part 1 runs with v1.0:
+SameBoy 1.0.5, Game Boy Color E, with `verify.py` and longer scripted runs. The Part 1 runs used the
+ROM with md5 `cc9b7f34728ee6acf0a361a375ff7540`, and the others used earlier builds that run the same
+code for those games:
 
 | Played | Result |
 |---|---|
-| Classic, 2 runs of 9,000 frames | Memory, picture, sound and save equal in every frame |
-| Part 1, 100 rounds, 300 frames each | Memory, sprites, sound and save equal in every frame, and video memory too except in round 26: the game loads two of its tiles from the hardware registers at $FF41, and three of those bytes differ. The game never shows these tiles |
-| Part 1, title, options, password, losing, and rounds 1 to 100 cleared in a row | Memory, sprites, sound and save equal. Some unused tiles hold leftovers from the menu until the game loads its own |
-| Part 1, the 38 item effects, 600 frames each | Equal, apart from three tiles after effect 37 that v1.0 of the patch loses |
+| Classic, 2 runs of 13,000 frames | Memory, picture, sound and save equal in every frame. Shortly after that, three bytes of a fade differ for half a second in one run: Classic reads palette memory back while the LCD may be using it, and the result depends on the exact cycle the game started on |
+| Part 1, 100 rounds, 300 frames each | Work memory, video memory, sound and save equal in every frame, all characters drawn, every bubble whole or without room, and the palettes right. Bubbles waited a frame in 20 of the rounds. Round 26 loads two tiles from the hardware registers at $FF41, so a few of their bytes differ. The game never shows these tiles |
+| Part 1, rounds 1 to 100 cleared in a row, in 20 parts | Memory, video memory and sound equal in every frame |
+| Part 1, losing, the bad ending and the title, 4 runs of 6,000 frames | The same |
+| Part 1, the 38 item effects, 600 frames each | The same |
 | Part 2, 80 stages, 300 frames each | Memory and video memory equal in every frame. Of 24,000 frames, 52 took a VBlank less than the original and 42 took one more |
 | Part 2, title, password, losing, the story scenes, and 12 stages of each world cleared in a row | Memory, sound and save equal. The sound was a VBlank off for a while after losing once, as in the gray build |
 
@@ -100,4 +128,4 @@ lost none. Part 2 fills some tiles past the end of VBlank in one transition betw
 original too. One byte of video memory differed there for 155 frames, and the picture stayed equal.
 
 "Memory" leaves out what has to differ: stacks, saved bank numbers, pointers to routines that moved,
-and the palette bit above.
+sprite tables and palettes.

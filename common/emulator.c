@@ -1,4 +1,4 @@
-/* Runs a ROM in SameBoy's core for verify.py: stops at chosen ROM addresses and records sound register writes. */
+/* Runs a ROM in SameBoy's core for sameboy.py: stops at chosen ROM addresses and records sound register writes. */
 #include "Core/gb.h"
 #include <stdlib.h>
 #include <string.h>
@@ -55,14 +55,14 @@ static bool write_memory(GB_gameboy_t *gb, uint16_t address, uint8_t data)
     return true;
 }
 
-Machine *open_machine(const uint8_t *rom, size_t size, const uint8_t *boot, size_t boot_size)
+Machine *open_machine(const uint8_t *rom, size_t size, const uint8_t *boot, size_t boot_size, int color)
 {
     Machine *m = calloc(1, sizeof *m);
     GB_random_seed(1);
     m->boot = malloc(boot_size);
     memcpy(m->boot, boot, m->boot_size = boot_size);
     m->wanted = -1;
-    m->gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
+    m->gb = GB_init(GB_alloc(), color ? GB_MODEL_CGB_E : GB_MODEL_DMG_B);
     GB_set_user_data(m->gb, m);
     GB_debugger_set_disabled(m->gb, true);
     GB_set_async_input_callback(m->gb, NULL);

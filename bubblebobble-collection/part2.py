@@ -7,7 +7,8 @@ import re
 
 import part2_color
 import part2_map as at
-from tools import BANK, HERE, LENGTH, assemble
+from rgbds import assemble
+from tools import BANK, HERE, LENGTH
 
 MD5 = "f2ef3b62b6859cc89bbb8494bb4057b2"
 FIRST_BANK = 0x60                   # the game's banks 0-8 are ROM banks $60-$68
@@ -396,7 +397,7 @@ class Port:
         """Assemble until every short jump reaches. Return the image and its symbols."""
         while True:
             self.generate()
-            image, symbols = assemble(work, "part2", f'SECTION "bb2",ROM0[${ORIGIN:04X}]\n{self.source}\n{self.pieces()}')
+            image, symbols = assemble(work, "part2", f'SECTION "bb2",ROM0[${ORIGIN:04X}]\n{self.source}\n{self.pieces()}', include=[HERE])
             too_far = {int(address, 16) for address, target in re.findall(r"; JR (\w+) (\w+)", self.source)
                        if not -128 <= symbols["R_" + target] - symbols["R_" + address] - 2 <= 127}
             if not too_far:

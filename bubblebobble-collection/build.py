@@ -11,13 +11,14 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "common"), str(HERE.parent / "bubblebobble")]
 
 import menu_art                                                 # noqa: E402
 import part1                                                    # noqa: E402
 import part2                                                    # noqa: E402
 from checksum import OFF_GLOBAL_SUM, OFF_HDR_SUM, global_checksum, header_checksum    # noqa: E402
-from tools import BANK, assemble                                # noqa: E402
+from rgbds import assemble                                      # noqa: E402
+from tools import BANK                                # noqa: E402
 
 CLASSIC_MD5 = "2c4c0b9cc0c106051fb195e4ed3365d9"
 SIZE = 0x200000
@@ -26,14 +27,14 @@ OFF_ROM_SIZE, OFF_RAM_SIZE = 0x148, 0x149
 
 
 def combine(classic, bubble1, bubble2, work):
-    """Return the 2 MiB image and Part 2's symbols. Classic is in banks $00-$3F, Part 1 in $40-$47 and $58,
+    """Return the 2 MiB image and Part 2's symbols. Classic is in banks $00-$3F, Part 1 in $40-$47, $58 and $6C,
     Part 2 in $60-$69 and $6B, the menu in $6A."""
     rom = bytearray(classic.ljust(SIZE, b"\xff"))
     if set(rom[:0x40]) | set(rom[0x68:0x100]) | set(rom[part1.HOST_ORG:part2.LIMIT]) != {0}:
         raise ValueError("Classic uses space this needs")
 
     first, names1 = part1.build(classic, bubble1, work)
-    for bank in (*range(part1.BASE, part1.BASE + 8), part1.FIXED_DATA_PHYS):
+    for bank in (*range(part1.BASE, part1.BASE + 8), part1.FIXED_DATA_PHYS, part1.COLOR_BANK):
         rom[bank * BANK:(bank + 1) * BANK] = first[bank * BANK:(bank + 1) * BANK]
     if names1["host_end"] > part2.ORIGIN:
         raise ValueError(f"Part 1's code ends at ${names1['host_end']:04X}, past ${part2.ORIGIN:04X}")

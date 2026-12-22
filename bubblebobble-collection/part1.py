@@ -5,10 +5,14 @@ runs at $4000 and a small host in the free part of $0000-$3FFF switches banks fo
 
 from collections import deque
 
-from tools import BANK, LENGTH, assemble
+import bb1color
+from rgbds import assemble
+from tools import BANK, HERE, LENGTH
 
+MARK = 0xFD  # an unused byte of the fixed bank, to tell it from the others
 BASE = 0x40  # the game's banks 0-7 are ROM banks $40-$47
 FIXED_DATA_PHYS = 0x58  # its fixed bank again, unchanged, for code that is read as graphics
+COLOR_BANK = 0x6C  # palettes and the sprite table
 VBLANK = 0x4C6F  # its VBlank handler, in the copy of its fixed bank
 HOST_ORG = 0x1665
 HOST_LIMIT = 0x3E00
@@ -382,45 +386,11 @@ def local_copies(b):
     return bytes(out)
 
 
-def oam_code():
-    # $0260: 40 sprites from $C100 to $C000, in two alternating orders, chosen by the frame counter
-    copy4 = bytes.fromhex("1a221c1a221c1a221c1a22")
-    a = (
-        bytes.fromhex("1100c1")
-        + bytes.fromhex("1a221c") * 72
-        + b"".join(copy4 + (bytes([0x1E, 0x48 + 8 * (k + 1)]) if k < 21 else b"\xc9") for k in range(22))
-    )
-    starts = [0xF4 - 8 * k for k in range(22)] + [0x44 - 4 * k for k in range(18)]
-    z = bytes([0x11, starts[0], 0xC1]) + b"".join(copy4 + (bytes([0x1E, starts[k + 1]]) if k < 39 else b"\xc9") for k in range(40))
-    head = bytes.fromhex("2100c0f0930f30") + b"\x00"  # LD HL,$C000 / LDH A,[$93] / RRCA / JR NC
-    far = 0x7AA9 + len(head) + 3 + len(a)  # the even list is too far for JR
-    head = bytes.fromhex("2100c0f0930f") + bytes([0xD2])  # JP NC
-    far = 0x7AA9 + len(head) + 2 + len(a)
-    return head + bytes([far & 255, far >> 8]) + a + z
+# Scenes with their own palettes: the upper-bank routines that show them
+SCENES = {0x4242: 1, 0x5201: 2, 0x6444: 3, 0x6788: 4, 0x75D5: 4}
 
 
-def attr_patches(v, out, sym):
-    call = lambda n: bytes([0xCD, sym[n] & 255, sym[n] >> 8])
-
-    def put(m, o, old, new):
-        assert bytes(m[o : o + len(old)]) == old and len(old) == len(new), hex(o)
-        m[o : o + len(old)] = new
-
-    for pc in (0x2275, 0x2283):
-        put(v, pc, bytes.fromhex("e6f002"), call("host_attr"))
-    for pc in (0x228D, 0x229D):
-        put(v, pc, bytes.fromhex("e6f0ee2002"), call("host_attr_flip") + bytes([0x18, 0]))
-    u = lambda bank, pc: (BASE + bank) * BANK + pc - 0x4000
-    for pc in (0x0C7B, 0x00D7):         # the VBlank handler, and the patch's code for late tile columns
-        put(v, pc, bytes.fromhex("cd80ff"), call("host_dma"))
-    for pc in (0x171F,):
-        put(v, pc, bytes.fromhex("f044fe91"), call("host_wait") + bytes(1))
-    put(out, u(6, 0x4E18), bytes.fromhex("4f110ac1"), call("host_big_attr") + bytes(1))
-    put(out, u(6, 0x4E2A), bytes.fromhex("ee204f"), call("host_big_attr_flip"))
-    put(out, u(3, 0x70D2), bytes.fromhex("3e90"), bytes.fromhex("3e91"))
-
-
-def make_asm(upper_targets, low_targets):
+def make_asm(upper_targets, low_targets, mark):
     lines = [r"""
 DEF MBC5_ROM EQU $2100
 DEF MBC5_HI  EQU $3000
@@ -430,8 +400,11 @@ DEF H_LOG    EQU $FFD6
 DEF H_L      EQU $FFF5
 DEF H_H      EQU $FFF6
 DEF V0       EQU $40
-DEF OAM_CODE EQU $7AA9
 DEF D0       EQU @FIXED_DATA_BANK@
+DEF COLOR    EQU @COLOR_BANK@
+DEF MAPPED   EQU $40FD       ; V0_MARK when the game's fixed bank is mapped, something else in its other banks
+DEF V0_MARK  EQU @V0_MARK@
+DEF NEXT_SCENE EQU $CCF2     ; bb1color.asm
 
 ; All game code runs with interrupts off, inside the VBlank handler or before the first EI, so H_A, H_L and H_H need no saving.
 ; Neither macro changes a flag.
@@ -468,7 +441,7 @@ host_rst00_tail:
     set 6,h
     jp hl
 SECTION "rst10", ROM0[$0010]
-    jp obj_sort
+    jp host_order
 SECTION "rst18", ROM0[$0018]
     rst $38
 SECTION "rst20", ROM0[$0020]
@@ -503,9 +476,19 @@ host_launcher::
     ; of its $A000 accesses without changing the save code.
     ld a,$01
     ld [MBC5_RAM],a
-    xor a
-    inc a
     ldh [H_LOG],a
+    ; Double speed makes up for the colors and the sprite ordering. The game takes its time from the LCD.
+    ldh a,[$FF4D]
+    rlca
+    jr c,.fast
+    xor a
+    ldh [$FFFF],a
+    ld a,$30
+    ldh [$FF00],a
+    ld a,1
+    ldh [$FF4D],a
+    stop
+.fast:
     ld a,V0
     ld [MBC5_ROM],a
     jp $4150
@@ -520,6 +503,9 @@ host_after_hram_clear::
     ld [hl],$4C
     ld a,$01
     ldh [H_LOG],a
+    ld c,7
+    call host_color
+    map_v0
     jp $41F2
 
 
@@ -594,272 +580,16 @@ host_far_regs:
     ld h,a
     ldh a,[H_A]
     ret                      ; to the target
-; The originals run in Game Boy mode, where the sprite further left is in front. In Game Boy Color mode the first one in
-; OAM is in front. Put the finished sprite table at $C000 in left-to-right order when this frame has time to spare.
-; Frames with more than 10 sprites on a line keep the game's own order, which decides which ones are dropped.
-; The ordered copy goes to $CC00, which neither game uses, and the DMA routine's source page at $FF81 selects it.
-; Works in WRAM bank 2: page $D0 sprite copies, $D1 list heads by X/8 and line counts, $D2 next links. No stack use while
-; that bank is mapped. Clobbers all registers.
-obj_sort::
+; Order the sprites (order in bb1color.asm) if that is not done yet.
+host_order::
     ldh a,[$FF81]
-    cp $CC                   ; done already
+    cp $CC
     ret z
     ldh a,[$FF0F]            ; the next frame is already due
     rrca
     ret c
-    ldh a,[$FF44]
-    cp 112
-    jr c,.time
-    cp 144
-    ret c
-.time:
-    ld a,2
-    ldh [$FF70],a
-    ld hl,$D100
-    ld a,$FF
     ld c,6
-.heads:
-REPT 4
-    ld [hl+],a
-ENDR
-    dec c
-    jr nz,.heads
-    ld l,$20
-    xor a
-    ld c,6
-.counts:
-REPT 4
-    ld [hl+],a
-ENDR
-    dec c
-    jr nz,.counts
-    ld e,$9C
-.sprite:
-    ld d,$C0
-    ld a,[de]
-    dec a
-    cp $9F
-    jp nc,.next              ; off screen
-    inc a
-    ld h,$D0
-    ld l,e
-    ld [hl+],a
-    ld c,a
-    inc e
-    ld a,[de]
-    ld [hl+],a
-    ld b,a
-    inc e
-    ld a,[de]
-    ld [hl+],a
-    inc e
-    ld a,[de]
-    bit 4,a                  ; second object palette
-    jr z,.attribute
-    set 0,a
-.attribute:
-    ld [hl],a
-    ; line counts, in bands of 8 lines
-    ld a,c
-    rrca
-    rrca
-    rrca
-    and $1F
-    or $20
-    ld l,a
-    ld h,$D1
-    ld a,10
-    inc [hl]
-    cp [hl]
-    jp c,.crowded
-    inc l
-    inc [hl]
-    cp [hl]
-    jp c,.crowded
-    ld a,c
-    and 7
-    jp z,.aligned
-    inc l
-    inc [hl]
-    ld a,10
-    cp [hl]
-    jp c,.crowded
-.counted:
-.aligned:
-    ld a,b
-    rrca
-    rrca
-    rrca
-    and $1F
-    cp 24
-    jp nc,.offscreen
-    ld l,a
-.walk:                       ; HL = link to look at
-    ld a,[hl]
-    inc a
-    jr z,.insert
-    ld d,h
-    ld c,l                   ; DC = that link
-    ld l,a                   ; node + 1 = its X
-    ld h,$D0
-    ld a,[hl]
-    cp b
-    jr nc,.before
-    ld h,$D2
-    dec l
-    jr .walk
-.before:
-    ld h,d
-    ld l,c
-.insert:                     ; new node E-3 goes in at link HL
-    ld a,e
-    sub 3
-    ld e,a
-    ld b,[hl]
-    ld [hl],e
-    ld l,e
-    ld h,$D2
-    ld [hl],b
-    jr .next2
-.offscreen:
-    dec e
-    dec e
-    dec e
-    ; right of the screen: still counted for its lines, never drawn, and dropped here
-.next:
-.next2:
-    ld a,e
-    sub 4
-    ld e,a
-    jp nc,.sprite
-    ldh a,[$FF44]
-    cp 128
-    jr c,.emit
-    cp 144
-    jp c,.done
-.emit:
-    ld de,$CC00
-    ld c,0                   ; bucket
-.bucket:
-    ld h,$D1
-    ld l,c
-.node:
-    ld a,[hl]
-    cp $FF
-    jr z,.bucket_done
-    ld l,a
-    ld b,a
-    ld h,$D0
-REPT 3
-    ld a,[hl+]
-    ld [de],a
-    inc e
-ENDR
-    ld a,[hl]
-    ld [de],a
-    inc e
-    ld h,$D2
-    ld l,b
-    jr .node
-.bucket_done:
-    inc c
-    ld a,c
-    cp 24
-    jr c,.bucket
-    ld h,d
-    ld l,e
-    xor a
-.clear:                      ; the rest off screen
-    ld b,a
-    ld a,l
-    cp $A0
-    jr nc,.sorted
-    ld a,b
-    ld [hl+],a
-    inc l
-    inc l
-    inc l
-    jr .clear
-.sorted:
-    ld a,$CC
-    ldh [$FF81],a
-    jp .done
-; More than 10 sprites touch a band of 8 lines. Count each line; a real overflow keeps the game's own order.
-.crowded:
-    ld l,$F0
-    ld [hl],e
-    inc l
-    ld [hl],b
-    ldh a,[$FF44]
-    cp 104
-    jr c,.crowded_time
-    cp 144
-    jp c,.done
-.crowded_time:
-    ld hl,$D300
-    xor a
-    ld c,22
-.lines:
-REPT 8
-    ld [hl+],a
-ENDR
-    dec c
-    jr nz,.lines
-    ld de,$C09C
-.ends:
-    ld a,[de]
-    ld l,a
-    dec a
-    cp $9F
-    jr nc,.hidden
-    inc [hl]
-    ld a,l
-    add 16
-    ld l,a
-    dec [hl]
-.hidden:
-    ld a,e
-    sub 4
-    ld e,a
-    jr nc,.ends
-    ld l,0
-    xor a
-    ld b,11
-REPT 16
-    add [hl]
-    inc l
-ENDR
-.line:
-REPT 2
-    add [hl]
-    cp b
-    jp nc,.done
-    inc l
-ENDR
-    ld c,a
-    ld a,l
-    cp 160
-    ld a,c
-    jr c,.line
-    ld hl,$D120
-    xor a
-    ld c,6
-.recount:
-REPT 4
-    ld [hl+],a
-ENDR
-    dec c
-    jr nz,.recount
-    ld l,$F0
-    ld e,[hl]
-    inc l
-    ld b,[hl]
-    ld d,$C0
-    jp .counted
-.done:
-    ld a,1
-    ldh [$FF70],a
-    ret
+    jp host_color_v0
 
 ; After the sprite DMA: the next table starts out in the game's own order.
 host_dma::
@@ -867,56 +597,119 @@ host_dma::
     ld a,$C0
     ldh [$FF81],a
     ret
-; The game's waits for line $91, LDH A,[$44] / CP $91: order the sprites here when there is time.
+; Before the game's waits for line $91. Keeps BC, DE and HL, and leaves V0 mapped.
 host_wait::
-    ldh a,[$FF81]
-    cp $CC
-    jr z,.wait
-    ldh a,[$FF44]
-    cp 96
-    jr nc,.wait
     push bc
     push de
     push hl
-    call obj_sort
+    ldh a,[$FF44]
+    cp 144
+    call c,host_order
+    map_v0
     pop hl
     pop de
     pop bc
-.wait:
-    ldh a,[$FF44]
-    cp $91
     ret
-; Sprites on the second object palette (attribute bit 4) also need Game Boy Color palette 1 (bit 0).
-host_attr::                  ; AND $F0 / LD [BC],A
-    and $F0
-host_attr_store:
-    bit 4,a
-    jr z,.store
-    inc a
-.store:
-    ld [bc],a
-    ret
-host_attr_flip::             ; AND $F0 / XOR $20 / LD [BC],A
-    and $F0
-    xor $20
-    jr host_attr_store
-host_big_attr::              ; LD C,A / LD DE,$C10A
-    ld de,$C10A
-    jr host_big_attr_c
-host_big_attr_flip::         ; XOR $20 / LD C,A
-    xor $20
-host_big_attr_c:
-    ld c,a
-    bit 4,a
-    ret z
-    inc c
-    ret
-; Sprite table build $0260, unrolled in spare bank-2 space.
-host_oam_build::
-    ld a,V0|2
+
+; Routine C of bb1color.asm. The game's stack is in the bank of WRAM that its tables replace, so it gets its own.
+; Clobbers all registers and leaves its bank mapped.
+host_color::
+    ld [$CCFE],sp
+    ld sp,$CCF0
+    ld a,COLOR
     ld [MBC5_ROM],a
-    call OAM_CODE
+    ld a,2
+    ldh [$FF70],a
+    call $4000
+    ld a,1
+    ldh [$FF70],a
+    ld hl,$CCFE
+    ld a,[hl+]
+    ld h,[hl]
+    ld l,a
+    ld sp,hl
+    ret
+; The same, for V0's code
+host_color_v0:
+    call host_color
     map_v0
+    ret
+host_oam_build::             ; the sprite table, $0260
+    ld c,0
+    jr host_color_v0
+host_oam_list::              ; and for boss rounds, $02B8
+    ld c,5
+    jr host_color_v0
+; Palettes for graphics that are about to be copied from HL to DE: B blocks of 32 bytes. Leaves the color bank mapped.
+host_tile_color::
+    ld b,1
+host_tile_colors::
+    push bc
+    push de
+    push hl
+    ld c,1
+    call host_color
+    pop hl
+    pop de
+    pop bc
+    ret
+; The same for BC bytes
+host_copy_colors::
+    push bc
+    ld a,c
+    rlca
+    rlca
+    rlca
+    and 7
+    ld c,a
+    ld a,b
+    add a
+    add a
+    add a
+    or c
+    ld b,a
+    call host_tile_colors
+    pop bc
+    ret
+; VBlank handler, $0C78: the tile queue and the sprite DMA. The queue goes first when VBlank has just started.
+host_frame::
+    ld a,[$DD00]
+    or a
+    jr nz,.queue
+    call $431A
+    jp host_dma
+.queue:
+    push af
+    ldh a,[$FF44]
+    sub $90
+    cp 4
+    jr nc,.late
+    call $4301
+    call host_dma
+    jr .colors
+.late:
+    call host_dma
+    call $40DA
+.colors:
+    pop af
+    ld [$DD00],a             ; still queued, for its palettes
+    ld c,2
+    call host_color_v0
+    xor a
+    jp $431A
+; $01E2: the screen goes on
+host_screen_on::
+    push bc
+    push de
+    push hl
+    ld c,4
+    call host_color_v0
+    pop hl
+    pop de
+    pop bc
+    ldh a,[$FF40]
+    or $80
+    ldh [$FF40],a
     ret
 host_jp_hl:
     jp hl
@@ -927,75 +720,43 @@ host_vblank_tail::
     set 6,h
     jp hl
 
-; Palette hooks used by RST $20/$28/$30. Each preserves the behavior of the
-; replaced two-byte `ldh [$FF47/$FF48/$FF49],a`, then mirrors the DMG 2-bit
-; shade mapping into native CGB palette RAM. All caller registers and flags are
-; restored exactly; only CGB palette RAM is additional state.
+; LDH [$FF47],A to LDH [$FF49],A, through RST $20 to $30. Keeps all registers and flags.
 host_palette_bgp::
     ldh [$FF47],a
-    push af
-    push bc
-    push hl
-    ld b,a
-    ld a,$80
-    ld c,$68
-    jr host_palette_write
+    jr host_palettes
 host_palette_obp0::
     ldh [$FF48],a
-    push af
-    push bc
-    push hl
-    ld b,a
-    ld a,$80
-    jr host_palette_obj
+    jr host_palettes
 host_palette_obp1::
     ldh [$FF49],a
+host_palettes:
     push af
     push bc
+    push de
     push hl
-    ld b,a
-    ld a,$88
-host_palette_obj:
-    ld c,$6A
-host_palette_write:
-    ldh [c],a
-    inc c
-    ld h,4
-.color:
-    ld a,b
-    and 3
-    add a
-    add LOW(host_gray_colors)
-    ld l,a
-    push hl
-    ld h,HIGH(host_gray_colors)
-.wait:                       ; palette memory is closed while a line is drawn
-    ldh a,[$FF41]
-    and 2
-    jr nz,.wait
-    ld a,[hl+]
-    ldh [c],a
-    ld a,[hl]
-    ldh [c],a
+    ld a,[MAPPED]
+    push af
+    ld c,3
+    call host_color
+    pop af
+    cp V0_MARK
+    ld a,V0
+    jr z,.mapped
+    ldh a,[H_LOG]
+    set 6,a
+.mapped:
+    ld [MBC5_ROM],a
     pop hl
-    srl b
-    srl b
-    dec h
-    jr nz,.color
-    pop hl
+    pop de
     pop bc
     pop af
     ret
-
-    ASSERT HIGH(host_gray_colors) == HIGH(host_gray_colors+7)
-host_gray_colors::
-    ; 5-bit RGB levels 31, 19, 11, 0.
-    dw $7FFF,$4E73,$2D6B,$0000
 
 ; BB1 fixed routine $021E copies BC bytes [HL+] -> [DE+] while the
 ; currently selected MBC1 upper bank supplies the source. Relocated fixed-bank
 ; code cannot see that bank, so execute the identical loop from real ROM0.
 host_bb1_copy_bc::
+    call host_copy_colors
     map_game
 .loop:
     ld a,[hl+]
@@ -1064,6 +825,26 @@ host_bb1_transfer_stream_entry::
     res 6,d
     jp $5705
 
+; $171C: the destination of B blocks from DE
+host_transfer_colors::
+    ld a,[hl+]
+    ld h,[hl]
+    ld l,a
+    call host_swap_colors
+    jp host_wait
+; host_tile_colors with the source in DE and the destination in HL
+host_swap_colors:
+    push de
+    push hl
+    push de
+    ld d,h
+    ld e,l
+    pop hl
+    call host_tile_colors
+    pop hl
+    pop de
+    ret
+
 ; BB1 fixed routine $170E performs a VBlank-timed transfer from the currently
 ; selected logical ROM bank through DE into VRAM through HL, 32 bytes per B
 ; block. Relocated fixed code keeps V0 physically mapped, so execute each
@@ -1130,16 +911,28 @@ host_upper_609a::
 """)
             continue
         dest = SHADOW_6FD1 if t == 0x6FD1 else t
-        if t in HOT_UPPER:
+        if t in SCENES:
+            lines.append(f"""
+host_upper_{t:04x}::
+    push af
+    ld a,{SCENES[t]}
+    ld [NEXT_SCENE],a
+    pop af
+    call host_far_up
+    dw ${dest:04X}
+""")
+        elif t in HOT_UPPER:
             lines.append(f"""\nhost_upper_{t:04x}::\n    map_game_af\n    call ${dest:04X}\n    map_v0_af\n    ret\n""")
         else:
             lines.append(f"""\nhost_upper_{t:04x}::\n    call host_far_up\n    dw ${dest:04X}\n""")
     # $021E is special: upper-bank callers rely on their current ROM bank as the
     # copy source. Because this wrapper executes from real ROM0, leave the upper
-    # mapping untouched and reproduce $021E directly, then RET to that same bank.
+    # mapping as it was and reproduce $021E directly, then RET to that same bank.
     if 0x021E in low_targets:
         lines.append("""
 host_low_021e::
+    call host_copy_colors
+    map_game
 .loop:
     ld a,[hl+]
     ld [de],a
@@ -1262,12 +1055,27 @@ host_bb1_tile_pair::
     ld a,[hl+]
     ld h,[hl]
     ld l,a
+    call host_tile_color
+    push hl
+    push de
+    ld hl,$FFAF
+    ld a,[hl+]
+    ld h,[hl]
+    ld l,a
+    ld a,e
+    add 32
+    ld e,a
+    call host_tile_color
+    pop de
+    pop hl
+    call host_wait
     ld b,$20
     push af
     call host_bb1_tile_source_hl
     pop af
 .wait:
-    call host_wait
+    ldh a,[$FF44]
+    cp $91
     jr c,.wait
 .first:
     ld a,[hl+]
@@ -1332,15 +1140,26 @@ host_bb1_sprite_pair::
     ldh [H_LOG],a
     set 6,a
     ld [MBC5_ROM],a
-    ld de,$8000
     ld [hl],$00
-    inc l
+    ld hl,$FFA1
     ld a,[hl+]
     ld h,[hl]
     ld l,a
+    ld de,$8020
+    call host_tile_color
+    ld hl,$FF9F
+    ld a,[hl+]
+    ld h,[hl]
+    ld l,a
+    ld e,$00
+    call host_tile_color
+    call host_wait
+    ld a,V0|3
+    ld [MBC5_ROM],a
     ld b,$20
 .wait:
-    call host_wait
+    ldh a,[$FF44]
+    cp $91
     jr c,.wait
 .first:
     ld a,[hl+]
@@ -1410,6 +1229,11 @@ host_bb1_graphics64_stream::
     ld l,c
     ld h,b
 host_bb1_graphics64_copy::
+    ld b,2
+    call host_swap_colors
+    call host_wait
+    ld a,V0|3
+    ld [MBC5_ROM],a
     bit 7,d
     jr nz,.direct
     bit 6,d
@@ -1430,7 +1254,8 @@ host_bb1_graphics64_copy::
 .block:
     ld b,$40
 .wait:
-    call host_wait
+    ldh a,[$FF44]
+    cp $91
     jr c,.wait
 .copy:
     ld a,[de]
@@ -1762,7 +1587,10 @@ host_bb1_object_coordinates::
     ret
 """)
     lines.append("\nhost_end::\n")
-    return "".join(lines).replace("@FIXED_DATA_BANK@", f"${FIXED_DATA_PHYS:02X}")
+    asm = "".join(lines)
+    for name, value in (("FIXED_DATA_BANK", FIXED_DATA_PHYS), ("COLOR_BANK", COLOR_BANK), ("V0_MARK", mark)):
+        asm = asm.replace(f"@{name}@", f"${value:02X}")
+    return asm
 
 
 def put16(buf, off, v):
@@ -1807,18 +1635,20 @@ def build(classic, bb1, work):
     # Returning CALL/JP edges share a wrapper; nonreturning game-over tails
     # map and jump without retaining a host continuation.
     local = local_copies(bb1)
-    oam = oam_code()
-    asm = make_asm(upper_targets, low_targets)
+    mark = next(value for value in range(256) if all(bb1[bank * BANK + MARK] != value for bank in range(1, 8)))
+    asm = make_asm(upper_targets, low_targets, mark)
     host, sym = assemble(work, "part1", asm)
     assert sym["host_end"] < HOST_LIMIT, (hex(sym["host_end"]), hex(HOST_LIMIT))
 
     out = bytearray([0xFF]) * 0x200000
     out[: len(classic)] = classic
     out[0x40 * BANK : 0x48 * BANK] = bb1
-    for bank, addr, code in ((1, LOCAL_COPY, local), (2, 0x7AA9, oam)):
-        o = (BASE + bank) * BANK + addr - 0x4000
-        assert set(out[o : o + len(code)]) <= {0, 0xFF}, (bank, hex(addr), len(code))
-        out[o : o + len(code)] = code
+    o = (BASE + 1) * BANK + LOCAL_COPY - 0x4000
+    assert set(out[o : o + len(local)]) <= {0, 0xFF}
+    out[o : o + len(local)] = local
+    (work / "bb1color.inc").write_text(bb1color.data())
+    color, _ = assemble(work, "bb1color", (HERE.parent / "bubblebobble" / "bb1color.asm").read_text(), defines={"ADDRESS": 0x4000})
+    out[COLOR_BANK * BANK : (COLOR_BANK + 1) * BANK] = color[BANK : 2 * BANK].ljust(BANK, b"\xff")
     # Graphics descriptors can consume original instruction bytes as data.
     # Keep that read-only view separate from relocated executable fixed ROM.
     data_start = FIXED_DATA_PHYS * BANK
@@ -1924,12 +1754,20 @@ def build(classic, bb1, work):
     v[0x2F55] = 0x5A
     assert bytes(v[0x3FD6:0x3FD9]) == bytes.fromhex("21ea3f")
     v[0x3FD8] = 0x7F
-    # Second object palette.
-    attr_patches(v, out, sym)
+    # Palettes for the tiles that change, and for the whole screen when it goes on.
+    assert v[MARK] == 0xFF and bytes(v[0x00F7:0x00FD]) == bytes.fromhex("cd1a43c37e4c")
+    v[MARK] = mark
+    v[0x00F7] = 0xC9
+    for pc, label, original in ((0x0C78, "host_frame", "cdc640cd80ff"), (0x171C, "host_transfer_colors", "2a666f")):
+        assert bytes(v[pc : pc + len(original) // 2]) == bytes.fromhex(original)
+        v[pc : pc + len(original) // 2] = bytes([0xCD, sym[label] & 255, sym[label] >> 8]).ljust(len(original) // 2, b"\0")
+    for pc, label, original in ((0x01E2, "host_screen_on", "f040f680"), (0x02B8, "host_oam_list", "f093e601")):
+        assert bytes(v[pc : pc + 4]) == bytes.fromhex(original)
+        v[pc : pc + 3] = bytes([0xC3, sym[label] & 255, sym[label] >> 8])
     # End of the VBlank handler: EI / RETI becomes RST $10 / RETI.
     assert bytes(v[0x0CB8:0x0CBA]) == bytes.fromhex("fbd9")
     v[0x0CB8] = 0xD7
-    # Sprite table build, unrolled.
+    # Sprite table build.
     assert bytes(v[0x0260:0x0263]) == bytes.fromhex("2100c0")
     w = sym["host_oam_build"]
     v[0x0260:0x0263] = bytes([0xC3, w & 255, w >> 8])
