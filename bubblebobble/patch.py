@@ -11,8 +11,10 @@ late.
      the game's own encoder.
   4. Assembles bb1tiles.asm into the same run in bank 0, and calls it where the
      VBlank handler calls the tile queue writer.
-  5. Marks the header MBC1+RAM+BATTERY with 8 KB of RAM and repairs both
-     checksums.
+  5. Marks the header MBC1+RAM+BATTERY with 8 KB of RAM.
+  6. With --color, adds the colors and the sprite table (colorize.py). This
+     needs RGBDS.
+  7. Repairs both checksums.
 
 It refuses any ROM it has no profile for and checks every byte it replaces
 before replacing it.
@@ -134,7 +136,7 @@ def place(rom, original, bank, org, padding, code, what, say):
     say(f"injected {len(code)} bytes at bank {bank} ${org:04X} ({what})")
 
 
-def patch(rom_bytes, verbose=True, source=None):
+def patch(rom_bytes, verbose=True, source=None, color=False):
     rom = bytearray(rom_bytes)
     profile = load_profile(rom_bytes)
     say = print if verbose else (lambda *a, **k: None)
@@ -162,6 +164,10 @@ def patch(rom_bytes, verbose=True, source=None):
         if rom_bytes[at] != was:
             raise SystemExit(f"header byte {at:#05x} is {rom_bytes[at]:#04x}, expected {was:#04x}")
         rom[at] = now
+    if color:
+        from colorize import colorize
+        rom = bytearray(colorize(bytes(rom), labels["draw_tiles"]))
+        say(f"added the colors: {len(rom) // 1024} KB")
     rom[OFF_HDR_SUM] = header_checksum(rom)
     g = global_checksum(rom)
     rom[OFF_GLOBAL_SUM], rom[OFF_GLOBAL_SUM + 1] = g >> 8, g & 0xFF
@@ -174,9 +180,10 @@ def main():
     ap.add_argument("rom", help="stock Bubble Bobble ROM")
     ap.add_argument("-o", "--output", help="patched ROM to write")
     ap.add_argument("--ips", help="IPS patch to write")
+    ap.add_argument("--color", action="store_true", help="the color version")
     args = ap.parse_args()
     original = open(args.rom, "rb").read()
-    patched = patch(original)
+    patched = patch(original, color=args.color)
     if args.output:
         open(args.output, "wb").write(patched)
         print(f"wrote {args.output}  (md5 {hashlib.md5(patched).hexdigest()})")

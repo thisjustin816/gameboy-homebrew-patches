@@ -1,8 +1,9 @@
-# Bubble Bobble: missing tile fix and saved password
+# Bubble Bobble: missing tile fix, saved password and color
 
 A patch for Bubble Bobble (Game Boy) that draws the floor tiles the game can
 drop while a round scrolls. It also remembers the last round started and offers
-its password on the PASSWORD screen.
+its password on the PASSWORD screen. A second patch does the same and adds full
+color for the Game Boy Color, and whole bubbles.
 
 - Game: Bubble Bobble (USA, Europe), 128 KB, MBC1
 - Stock md5: `11c49d405eef2174d9c14682204bb458`
@@ -10,6 +11,9 @@ its password on the PASSWORD screen.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble-tilefix-savedpassword.ips` | The missing tile fix, and the saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. The ROM stays 128 KB, and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `a1fa04fbb40b9a3f9843975266793efc` |
+| `BubbleBobble-color-tilefix-savedpassword.ips` | All of the above, full color on a Game Boy Color, and whole bubbles on every console. The ROM is 256 KB. | `12cb14cb3cc8d2f47e43e32263349045` |
+
+Apply one of them, not both. They use the same save.
 
 ## Versions
 
@@ -52,6 +56,22 @@ The save needs a cartridge or flash cart that keeps 8 KB of battery RAM. The
 save file is named after the ROM, so keep the two names in step to keep a save
 across a re-patch.
 
+## Color
+
+On a Game Boy Color, everything is in full color: seven palettes for the
+sprites, and up to eight for each screen's background. The colors are the ones
+Classic Bubble Bobble uses. The art is the original's. On a Game Boy, the game
+stays in its four shades.
+
+**Whole bubbles.** The original draws half of each bubble in one frame and the
+other half in the next, so every bubble flickers. The color patch draws both
+halves. When a line has no room for all of its sprites, whole bubbles take
+turns skipping a frame, and characters never skip one because of bubbles. This
+works on every console.
+
+The game runs at the same speed as before. On a Game Boy Color, the console's
+double speed mode makes up for the extra work.
+
 ## What the patch changes
 
 | Where | Stock | Patched |
@@ -82,6 +102,18 @@ column it would after typing. `$D780` holds the one flag between the two
 routines. The game never uses that part of WRAM, and the boot clears it. The
 SRAM is enabled only while `save_round` and `pf_init` use it.
 
+The color patch also changes these:
+
+| Where | Change |
+|---|---|
+| Banks 8 and 9, new | The colors with the sprite table for a Game Boy Color, and the sprite table for a Game Boy |
+| `$0260`-`$02F2` | The code that calls the new banks, in place of the game's two sprite table builders |
+| `$0010`-`$0037`, `$0095`-`$00C5`, bank 2 `$7AA9` | More of that code, in unused bytes |
+| VBlank handler `$0C78`, `$0CB8` | Draws the queued tiles with their palettes, and puts the sprites in left-to-right order, because the leftmost sprite is in front on a Game Boy |
+| 54 writes to the palette registers | `rst` instructions that set the color palettes too |
+| Four waits before graphics copies, the general copy routine and five scene calls | Note which palettes the new graphics use |
+| Header `$0143`, `$0148` | Game Boy Color supported, 256 KB |
+
 ## Applying it
 
 Use any IPS patcher on an unmodified copy of the ROM, and save the result under
@@ -89,16 +121,19 @@ a new name. The patch only applies to the stock md5 above.
 
 ## Building it
 
-Python 3 only:
+Python 3. The color patch also needs RGBDS 0.9.0:
 
 ```
 python3 patch.py "Bubble Bobble (USA, Europe).gb" -o "Bubble Bobble (USA, Europe) [Tile fix and password save patch by thisJUSTin816 v1.1].gb" --ips BubbleBobble-tilefix-savedpassword.ips
+python3 patch.py "Bubble Bobble (USA, Europe).gb" --color -o "Bubble Bobble (color).gbc" --ips BubbleBobble-color-tilefix-savedpassword.ips
 ```
 
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
 replaces and that the space the code goes into is unused, and rebuilds the
 same IPS. The save is `bb1save.asm` and the tile fix is `bb1tiles.asm`, both
-assembled by [`common/asm.py`](../common/asm.py).
+assembled by [`common/asm.py`](../common/asm.py). The colors are `bb1color.py`
+and `bb1color.asm`, which the [collection](../bubblebobble-collection/) shares,
+and `bb1colorhome.asm` ties them into this ROM.
 
 ## How it was tested
 
@@ -152,5 +187,34 @@ the routine checks, from the title screen. All of it passes.
   up to eight pixels of the top line differ in 11 frames. The game changes tiles
   there while that line is being drawn, so it depends on the exact cycle.
 
-Not tested on a console or flash cart. The header change, an MBC1 cartridge
+**The color patch** is checked beside the plain one in SameBoy 1.0.5, with the
+same buttons and random numbers:
+
+```
+git clone --branch v1.0.5 https://github.com/LIJI32/SameBoy
+make -C SameBoy bootroms
+python3 verify_color.py SameBoy plain.gb color.gbc
+python3 verify_color.py SameBoy plain.gb color.gbc --gray
+```
+
+It needs NumPy and clang. `--gray` runs both as a Game Boy.
+
+- **Play.** 300 frames of all 100 rounds, on both consoles. In every frame, work
+  memory, video memory and sound are equal, every character is drawn, and every
+  bubble is whole or has no room. On a Game Boy Color, every background tile has
+  its own palette, and the sprites are in left-to-right order wherever no line
+  has more than 10. Round 26 shows five tiles that hold hardware registers, and
+  they are left out.
+- **Longer play.** 1500 frames in each of 20 runs that clear rounds, 600 frames of each of
+  the 38 item effects, and four runs that lose the game, on both consoles, are
+  equal too.
+- **Speed.** On a Game Boy, rounds 9, 27, 51 and 100 have as many slow frames as with the
+  plain patch.
+- **Missing tiles.** `--columns` starts item effect 37. The plain patch draws four
+  full columns late, and the color patch draws every tile.
+- **Controls.** The checks fail on a build without the sprite order and on one
+  without the missing tile fix.
+- **IPS.** A separate IPS reader turns stock into the ROM with the md5 above.
+
+Neither patch has been tested on a console or flash cart. The header change, an MBC1 cartridge
 with battery RAM, is the part most worth trying on hardware.

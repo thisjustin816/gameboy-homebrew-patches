@@ -64,6 +64,15 @@ def sprite_problem(pair, listed, characters):
     return "half a bubble" if sum(drawn.values()) else "", len(missing)
 
 
+def in_order(machine):
+    """A Game Boy Color puts the first sprite of the list on top, where a Game Boy puts the leftmost. So the list must go from
+    left to right, unless a line has more sprites than the LCD draws. Then the game's order decides which ones it drops."""
+    listed = [(y, x) for y, x, *_ in sprites(machine) if 0 < y < 160]
+    lines = Counter(line for y, _ in listed for line in range(y, y + 16))
+    across = [x for _, x in listed]
+    return across == sorted(across) or max(lines.values()) > 10
+
+
 def colored(machine):
     """Every cell of the two background maps must have its tile's palette, and the object palettes must be the ones listed."""
     video, scene = machine.memory(VRAM), int(machine.memory(RAM)[bb1color.SCENE - 0xC000])
@@ -109,6 +118,8 @@ def play(pair, number, frames, in_color=True):
         waited += min((left_out for _, left_out in results), default=0)
         if in_color and not colored(pair.port):
             wrong.append("wrong palettes")
+        if in_color and not in_order(pair.port):
+            wrong.append("sprites out of order")
         if not np.array_equal(pair.own.sound(), pair.port.sound()):
             wrong.append("sound")
         if wrong:

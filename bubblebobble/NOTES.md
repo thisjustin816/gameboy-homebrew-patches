@@ -16,6 +16,14 @@ bank 0 unless a bank is named. The README covers what the patch changes.
   runs into the picture and the LCD refuses the last tiles. Item effect 37 does
   this. Set it with `$C881` = 37 and bit 0 of `$C880`.
 
+- Sprites come from the list at `$C100`: the characters, then two halves for
+  each bubble. The builder at `$0260` puts one half of each in the table at
+  `$C000` in one frame and the other half in the next. Boss rounds use the
+  builder at `$02B8`.
+- The game writes BGP, OBP0 and OBP1 in 54 places, with `ldh`.
+- The game copies its graphics in VBlank, 16 or 32 bytes at a time, after
+  waiting for line `$91` (`$171F`, `$1763`, `$17BB`, `$17E7`).
+
 ## Rounds
 
 - Every round start goes through the round loader `$1848`: a new game, a
@@ -46,6 +54,9 @@ bank 0 unless a bank is named. The README covers what the patch changes.
   never reads.
 - `$CD06`-`$D821` stays zero through play, and the boot clears WRAM. The patch
   keeps its pending flag at `$D780`.
+- HRAM `$FFD6` is never used. The color patch keeps the game's bank number
+  there. The game has no copy of it, but the low three bits of `$404A` and
+  `$4B14`, XORed, give the number of the bank that is mapped.
 
 ## Testing
 
