@@ -33,7 +33,7 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble Collection.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `cc9b7f34728ee6acf0a361a375ff7540`,
+The script refuses any other input. The result is 2 MiB with md5 `03ad356ad794dd7754e2cdec4c448c2a`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It needs a Game Boy Color or
 compatible: on a Game Boy, Classic shows its own message.
 
@@ -57,7 +57,7 @@ It needs NumPy and clang. Name `classic`, `part1`, `columns`, `part2` or `saves`
 | `classic` | All memory, the picture, sound writes and the save |
 | `part1`, all 100 rounds | Work memory, video memory, sound writes and the save, that every character is drawn and every bubble is whole or has no room, and the palettes |
 | `columns` | That Part 1 draws every tile of a column that starts late |
-| `part2`, all 80 stages | Work memory at the end of each frame's logic, then video memory, the save, and that each background tile has its own palette |
+| `part2`, all 80 stages | Work memory at the end of each frame's logic, the sprites, then video memory, the save, and that each background tile has its own palette |
 | `saves` | That a game changes its own save memory only |
 
 [NOTES.md](NOTES.md) covers how it works and what differs from the originals.

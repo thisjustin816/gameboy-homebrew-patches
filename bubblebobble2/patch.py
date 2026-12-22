@@ -23,7 +23,8 @@ It also makes the cartridge battery-backed and adds a bank:
      routines from bb2save.asm into bank 8, with trampolines in bank 0.
   9. Save the password on every stage load, and pre-fill the PASSWORD screen
      with it.
- 10. Repair the global checksum.
+ 10. With --color, add the colors (colorize.py). This needs RGBDS.
+ 11. Repair both checksums.
 
 It refuses any ROM it has no profile for, and checks every byte it replaces
 before replacing it.
@@ -193,7 +194,7 @@ def check_no_branches_into(rom, address, span, what):
             raise SystemExit(f"{what}: {rom[i:i + 3].hex()} at {i:#07x} branches into it")
 
 
-def patch(rom_bytes, verbose=True):
+def patch(rom_bytes, verbose=True, color=False):
     rom = bytearray(rom_bytes)
     profile = load_profile(rom_bytes)
     say = print if verbose else (lambda *a, **k: None)
@@ -249,6 +250,11 @@ def patch(rom_bytes, verbose=True):
     say(f"boot's WRAM clear call at {off:#07x} -> call ${a:04X} boot_init")
 
     add_save(rom, rom_bytes, profile, body_end, say)
+    if color:
+        from colorize import colorize
+        rom = bytearray(colorize(bytes(rom), labels["vblank_scroll"]))
+        rom[OFF_HDR_SUM] = header_checksum(rom)
+        say("added the colors")
     g = global_checksum(rom)
     rom[OFF_GLOBAL_SUM], rom[OFF_GLOBAL_SUM + 1] = g >> 8, g & 0xFF
     say(f"global checksum {g:#06x}")
@@ -311,9 +317,10 @@ def main():
     ap.add_argument("rom", help="stock Bubble Bobble Part 2 ROM")
     ap.add_argument("-o", "--output", help="patched ROM to write")
     ap.add_argument("--ips", help="IPS patch to write")
+    ap.add_argument("--color", action="store_true", help="the color version")
     args = ap.parse_args()
     original = open(args.rom, "rb").read()
-    patched = patch(original)
+    patched = patch(original, color=args.color)
     if args.output:
         open(args.output, "wb").write(patched)
         print(f"wrote {args.output}  (md5 {hashlib.md5(patched).hexdigest()})")

@@ -141,7 +141,7 @@ bb2_setb::
     res 6,a
     ret
 
-; Colors (part2_color.asm). The first four are called from the VBlank handler, which has interrupts off.
+; Colors (bb2color.asm). The first four are called from the VBlank handler, which has interrupts off.
 DEF COLOR EQU V0+$0B
 bb2_packet::                 ; the game's map writer, then the same places' palettes
     push de

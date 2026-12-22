@@ -1,6 +1,7 @@
-; Part 2's colors, in their own bank. The game writes tiles and background maps only in its VBlank handler, so the
+; Part 2's colors, in their own bank. Used by the color patch (bb2colorhome.asm) and by the collection (part2.py). ADDRESS is where
+; the code goes. The game writes tiles and background maps only in its VBlank handler, so the
 ; handler calls color_graphics after a graphics copy and color_map or color_blocks after a map write. They look up
-; palettes by where the graphics came from (part2_color.py). color_frame runs once a frame after the handler and
+; palettes by where the graphics came from (bb2color.py). color_frame runs once a frame after the handler and
 ; keeps the palettes in line with BGP.
 ;
 ; WRAM $DA80: object palette for each pair of tiles. WRAM bank 2, open only in the handler: $D100, background palette
@@ -25,7 +26,7 @@ MACRO wait_vram                  ; at least 20 cycles in which video and palette
     jr nz,.wait\@
 ENDM
 
-SECTION "color",ROMX[$4000],BANK[1]
+SECTION "color",ROMX[ADDRESS],BANK[1]
 ; HL = the palette table's entry for the job's source, B = tiles, DE = first tile (0-383)
 color_graphics::
     ld hl,JOB+4
@@ -559,4 +560,4 @@ ENDR
     jr nz,copy_colors
     ret
 
-INCLUDE "part2_color.inc"
+INCLUDE "bb2color.inc"

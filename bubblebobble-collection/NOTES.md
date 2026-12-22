@@ -89,10 +89,10 @@ The empty corners of a boss's rectangle are left out of the table, which leaves 
 
 ## Part 2's colors
 
-`part2_color.py` lists the palettes, and which of them each tile's graphics use. The key is where the
+[`bb2color.py`](../bubblebobble2/bb2color.py) lists the palettes, and which of them each tile's graphics use. The key is where the
 graphics are in the ROM, because the game puts different graphics at one tile number.
 
-The game writes graphics and background maps only in its VBlank handler. `part2_color.asm` runs after
+The game writes graphics and background maps only in its VBlank handler. [`bb2color.asm`](../bubblebobble2/bb2color.asm) runs after
 each of those writes. After a graphics copy it notes the new tiles' palettes. After a map write it
 gives the same places those palettes. The sprite table builder looks up a palette for each sprite.
 The second object palette marks only a boss that was hit, and gives it a palette of its own.
@@ -109,9 +109,9 @@ collection is built. `menu_map.py` holds their addresses and colors, and no game
 
 ## Measurements
 
-SameBoy 1.0.5, Game Boy Color E, with `verify.py` and longer scripted runs. The Part 1 runs used the
-ROM with md5 `cc9b7f34728ee6acf0a361a375ff7540`, and the others used earlier builds that run the same
-code for those games:
+SameBoy 1.0.5, Game Boy Color E, with `verify.py` and longer scripted runs. The 80 stages
+of Part 2 used the ROM in the README, and the others used earlier builds that run the same code for
+those games:
 
 | Played | Result |
 |---|---|
@@ -120,7 +120,7 @@ code for those games:
 | Part 1, rounds 1 to 100 cleared in a row, in 20 parts | Memory, video memory and sound equal in every frame |
 | Part 1, losing, the bad ending and the title, 4 runs of 6,000 frames | The same |
 | Part 1, the 38 item effects, 600 frames each | The same |
-| Part 2, 80 stages, 300 frames each | Memory and video memory equal in every frame. Of 24,000 frames, 52 took a VBlank less than the original and 42 took one more |
+| Part 2, 80 stages, 300 frames each | Memory, sprites and video memory equal in every frame. Of 24,000 frames, 52 took a VBlank less than the original and 42 took one more |
 | Part 2, title, password, losing, the story scenes, and 12 stages of each world cleared in a row | Memory, sound and save equal. The sound was a VBlank off for a while after losing once, as in the gray build |
 
 The same runs were searched for writes to video memory that the LCD ignored. Part 1 in the collection

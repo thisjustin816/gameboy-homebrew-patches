@@ -3,6 +3,7 @@ import ctypes
 import random
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +29,7 @@ def compile_core(sameboy, work):
     for name, result, *arguments in (
             ("open_machine", pointer, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int), ("close_machine", None, pointer),
             ("add_hook", ctypes.c_int, pointer, number), ("hook_hits", number, pointer, ctypes.c_int), ("dots", long, pointer),
-            ("restart_div", None, pointer), ("pixels", pointer, pointer), ("run", ctypes.c_int, pointer, ctypes.c_int, number),
+            ("clock_bank", None, pointer, number), ("restart_div", None, pointer), ("pixels", pointer, pointer), ("run", ctypes.c_int, pointer, ctypes.c_int, number),
             ("press", None, pointer, ctypes.c_int), ("peek", ctypes.c_uint8, pointer, ctypes.c_uint16),
             ("poke", None, pointer, ctypes.c_uint16, ctypes.c_uint8), ("memory", pointer, pointer, ctypes.c_int, pointer), ("take_sound", number, pointer, pointer)):
         function = getattr(core, name)
@@ -56,6 +57,18 @@ class Machine:
         size = ctypes.c_size_t()
         address = self.core.memory(self.handle, kind, ctypes.byref(size))
         return np.ctypeslib.as_array(ctypes.cast(address, ctypes.POINTER(ctypes.c_uint8)), (size.value,))
+
+    def sprites(self):
+        """The LCD's sprites: Y, X, tile and attribute."""
+        return self.memory(OAM)[:160].reshape(-1, 4).tolist()
+
+    def in_order(self):
+        """A Game Boy Color puts the first sprite of the list on top, where a Game Boy puts the leftmost. So the list must go from
+        left to right, unless a line has more sprites than the LCD draws. Then the game's order decides which ones it drops."""
+        listed = [(y, x) for y, x, *_ in self.sprites() if 0 < y < 160]
+        lines = Counter(line for y, _ in listed for line in range(y, y + 16))
+        across = [x for _, x in listed]
+        return across == sorted(across) or max(lines.values()) > 10
 
     def sound(self):
         out = np.zeros(16384, np.uint32)

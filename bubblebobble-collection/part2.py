@@ -5,7 +5,7 @@ most often go to the free part of $0000-$3FFF. The rest runs at $4000 from a cop
 two switch banks on the way (part2_host.asm). part2_map.py says which routine goes where."""
 import re
 
-import part2_color
+import bb2color
 import part2_map as at
 from rgbds import assemble
 from tools import BANK, HERE, LENGTH
@@ -461,8 +461,8 @@ class Port:
 
 def build(rom, work):
     """Return (kept code for ORIGIN, the game's banks for FIRST_BANK on, {bank: contents} for the others, symbols)."""
-    (work / "part2_color.inc").write_text(part2_color.data())
-    color, names = assemble(work, "part2_color", (HERE / "part2_color.asm").read_text())
+    (work / "bb2color.inc").write_text(bb2color.data())
+    color, names = assemble(work, "part2_color", (HERE.parent / "bubblebobble2" / "bb2color.asm").read_text(), defines={"ADDRESS": BANK})
     code, banks, symbols = Port(rom, names).build(work)
     order, _ = assemble(work, "part2_order", (HERE / "part2_order.asm").read_text())
     extra = {bank: image[BANK:2 * BANK].ljust(BANK, b"\xff") for bank, image in ((ORDER_BANK, order), (COLOR_BANK, color))}

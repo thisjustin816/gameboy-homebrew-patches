@@ -17,6 +17,19 @@ what the patch changes.
   START ROUND n. One more START begins the stage. The password screen is not
   set up again in between.
 
+## Timing
+
+- The main loop is `$01A9`-`$021D`. `$CE72` is set during the logic. A VBlank
+  handler that comes then only plays sound, so that frame is a slow one.
+- Otherwise the handler (`$0220`) copies the sprites, does the jobs in `$C102`,
+  one for each bit, and reads the buttons. All writes to tiles and maps are
+  jobs. Graphics copies are described at `$C15C`, and the map writer is `$3FB8`.
+- The game never uses the timer or `$DA7E`-`$DDFF`, and `$CC00`-`$CCFF` only gets
+  cleared at boot. The color patch uses them.
+- `$1A0B`-`$1A45` and `$3F17`-`$3F75` are code that nothing calls.
+- With LCDC bit 0 off, a Game Boy shows white. In color mode that bit only
+  changes priority, so the color patch loads white palettes.
+
 ## The patch
 
 - `far8`, the switch to bank 8, clobbers A and F, as the game's own bank

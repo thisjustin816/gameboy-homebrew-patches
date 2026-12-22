@@ -8,7 +8,7 @@ DEF ATTR_ EQU $FFF1
 DEF END_  EQU $FFF2
 DEF LINK  EQU $FFEC
 DEF LINKTIME EQU 154-40
-; A = tile, HL = its attributes in the list: write them with the tile's palette (part2_color.asm)
+; A = tile, HL = its attributes in the list: write them with the tile's palette (bb2color.asm)
 MACRO object_palette
     push hl
     scf

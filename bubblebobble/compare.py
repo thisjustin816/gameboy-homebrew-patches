@@ -6,7 +6,7 @@ import numpy as np
 
 import bb1color
 from palettes import color
-from sameboy import DOWN, OAM, OBJECT_COLORS, RAM, START, VRAM, A, buttons
+from sameboy import DOWN, OBJECT_COLORS, RAM, START, VRAM, A, buttons
 
 HOOKS = (0xCB8, 0xC78)              # the end of the VBlank handler, and where it draws the queued tiles
 
@@ -31,10 +31,6 @@ TILES = bytes(bb1color.tile_palettes())
 OBJECTS = [[color(rgb) for rgb in palette] for palette in bb1color.OBJECTS.values()]
 
 
-def sprites(machine):
-    return machine.memory(OAM)[:160].reshape(-1, 4).tolist()
-
-
 def visible(table):
     return [tuple(sprite) for sprite in table if 0 < sprite[0] < 160 and 0 < sprite[1] < 168]
 
@@ -42,7 +38,7 @@ def visible(table):
 def sprite_problem(pair, listed, characters):
     """The game lists its characters, then the two halves of each bubble. Every character must be drawn, and every bubble whole
     unless there is no place for it. Returns what is wrong and how many bubbles were left out."""
-    drawn = Counter((y, x, tile, attribute & 0xF0) for y, x, tile, attribute in visible(sprites(pair.port)))
+    drawn = Counter((y, x, tile, attribute & 0xF0) for y, x, tile, attribute in visible(pair.port.sprites()))
     placed = [sprite for sprite in listed[:characters] if characters != BOSS_CHARACTERS or sprite[2] != bb1color.BLANK]
     drawn.subtract(visible(placed))
     if min(drawn.values(), default=0) < 0:
@@ -62,15 +58,6 @@ def sprite_problem(pair, listed, characters):
         if not full and len(placed) + len(halves) <= 40:
             return "a bubble is missing for no reason", len(missing)
     return "half a bubble" if sum(drawn.values()) else "", len(missing)
-
-
-def in_order(machine):
-    """A Game Boy Color puts the first sprite of the list on top, where a Game Boy puts the leftmost. So the list must go from
-    left to right, unless a line has more sprites than the LCD draws. Then the game's order decides which ones it drops."""
-    listed = [(y, x) for y, x, *_ in sprites(machine) if 0 < y < 160]
-    lines = Counter(line for y, _ in listed for line in range(y, y + 16))
-    across = [x for _, x in listed]
-    return across == sorted(across) or max(lines.values()) > 10
 
 
 def colored(machine):
@@ -111,14 +98,14 @@ def play(pair, number, frames, in_color=True):
             wrong.append("video memory")
         lists.append(pair.own.memory(RAM)[0x100:0x1F8].reshape(-1, 4).tolist())
         # The picture comes from the list of two frames before, or an older one after a slow frame: the one that the game used
-        used = [listed for listed in lists if {*visible(sprites(pair.own))} <= {*visible(listed)}] if frame > 2 else []
+        used = [listed for listed in lists if {*visible(pair.own.sprites())} <= {*visible(listed)}] if frame > 2 else []
         results = [sprite_problem(pair, listed, characters) for listed in used]
         if frame > 2 and not any(not problem for problem, _ in results):
             wrong += [problem for problem, _ in results] or ["no list for the sprites"]
         waited += min((left_out for _, left_out in results), default=0)
         if in_color and not colored(pair.port):
             wrong.append("wrong palettes")
-        if in_color and not in_order(pair.port):
+        if in_color and not pair.port.in_order():
             wrong.append("sprites out of order")
         if not np.array_equal(pair.own.sound(), pair.port.sound()):
             wrong.append("sound")

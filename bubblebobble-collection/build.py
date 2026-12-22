@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "common"), str(HERE.parent / "bubblebobble")]
+sys.path[:0] = [str(HERE), *(str(HERE.parent / folder) for folder in ("common", "bubblebobble", "bubblebobble2"))]
 
 import menu_art                                                 # noqa: E402
 import part1                                                    # noqa: E402

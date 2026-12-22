@@ -54,6 +54,8 @@ MACRO add_low                    ; A + the low byte of \1
     ENDC
 ENDM
 
+INCLUDE "sprite_order.asm"
+
 SECTION "color",ROMX[ADDRESS],BANK[1]
 color::
     ld a,c
@@ -926,7 +928,6 @@ IF !DEF(GRAY)
 ; The original runs in Game Boy mode, where the sprite further left is in front. In Game Boy Color mode the first one in the
 ; table is. Put the table at $C000 in left-to-right order at $CC00, and set the DMA routine's source page at $FF81 to that.
 ; With more than 10 characters on a line, the game's own order decides which ones are dropped, so it stays.
-; $D100: the first sprite of each 8 columns, $D200: the sprite after each one. $FF is none.
 order::
     ldh a,[$FF44]                ; this takes less than a line for each sprite
     cp 144
@@ -943,92 +944,7 @@ order::
     and a
     call nz,overflow
     ret c
-    ld hl,$D100
-    ld a,$FF
-REPT 24
-    ld [hl+],a
-ENDR
-    ld e,$9C
-.sprite:
-    ld d,$C0
-    ld a,[de]
-    dec a
-    cp LINES-1
-    jr nc,.next
-    inc e
-    ld a,[de]
-    dec e
-    ld b,a
-    rrca
-    rrca
-    rrca
-    and $1F
-    cp 24
-    jr nc,.next                  ; right of the screen
-    ld l,a
-    ld h,$D1
-    ld a,[hl]
-    inc a
-    jr z,.insert
-.walk:                           ; HL = the link to sprite A - 1
-    ld d,h
-    ld c,l
-    ld l,a
-    ld h,$C0
-    ld a,[hl]
-    cp b
-    jr nc,.before
-    ld h,$D2
-    dec l
-    ld a,[hl]
-    inc a
-    jr nz,.walk
-    jr .insert
-.before:
-    ld h,d
-    ld l,c
-.insert:
-    ld c,[hl]
-    ld [hl],e
-    ld l,e
-    ld h,$D2
-    ld [hl],c
-.next:
-    ld a,e
-    sub 4
-    ld e,a
-    jr nc,.sprite
-    ld de,$CC00
-    ld c,0
-.column:
-    ld h,$D1
-    ld l,c
-    ld a,[hl]
-    inc a
-    jr z,.column_done
-.node:
-    dec a
-    ld l,a
-    ld b,a
-    ld h,$C0
-REPT 3
-    ld a,[hl+]
-    ld [de],a
-    inc e
-ENDR
-    ld a,[hl]
-    ld [de],a
-    inc e
-    ld h,$D2
-    ld l,b
-    ld a,[hl]
-    inc a
-    jr nz,.node
-.column_done:
-    inc c
-    ld a,c
-    cp 24
-    jr c,.column
+    sort_sprites $D1
     ld a,d
     ldh [$FF81],a
     ld l,e
@@ -1042,48 +958,7 @@ overflow:
     cp 144
     ret c
 .time:
-    ld hl,$D300                  ; how the number of sprites changes at each line
-    xor a
-    ld c,22
-.clear:
-REPT 8
-    ld [hl+],a
-ENDR
-    dec c
-    jr nz,.clear
-    ld de,$C09C
-.sprite:
-    ld a,[de]
-    ld l,a
-    dec a
-    cp LINES-1
-    jr nc,.hidden
-    inc [hl]
-    ld a,l
-    add 16
-    ld l,a
-    dec [hl]
-.hidden:
-    ld a,e
-    sub 4
-    ld e,a
-    jr nc,.sprite
-    ld l,0
-    ld b,LINES/8
-    ld c,PER_LINE+1
-    xor a
-.line:
-REPT 8
-    add [hl]
-    cp c
-    ccf
-    ret c
-    inc l
-ENDR
-    dec b
-    jr nz,.line
-    and a
-    ret
+    carry_if_crowded $D3
 
 INCLUDE "bb1color.inc"
 ENDC

@@ -79,8 +79,9 @@ BACKGROUNDS = (
     (5, 0x47C0, 0x38, "dungeon", {2: "40-49,58", 3: "38-3F", 4: "4A-57,59-5F"}),
 )
 STATUS = {7: "60-6D,70-7F", 6: "6E", 5: "6F"}         # built in memory, for tiles $60-$7F
-# Tile 0, which is blank in every set
-BLANK = {"forest": 1, "castle": 4, "cave": 4, "dungeon": 4, "title": 0, "bonus": 1}
+# Tile 0, which is blank in every set. The title and bonus screens leave a blank map behind for the next stage, so theirs is a palette
+# that starts with white in all sets.
+BLANK = {"forest": 1, "castle": 4, "cave": 4, "dungeon": 4, "title": 7, "bonus": 7}
 
 # Sprite graphics: bank, address, tiles, palette or {16x16 block: palette, None: the others}
 SPRITES = (
@@ -135,7 +136,7 @@ def tables():
 
 
 def data():
-    """RGBDS source for part2_color.asm."""
+    """RGBDS source for bb2color.asm."""
     def words(palettes):
         return "\n".join("    dw " + ",".join(f"${color(rgb):04X}" for rgb in palette) for palette in palettes)
 
