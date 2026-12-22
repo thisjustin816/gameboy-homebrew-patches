@@ -37,9 +37,9 @@ Needs Python 3 and RGBDS 0.9.0.
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble DX.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `466e20807a20b4705e60e75eddc9ae20`,
-for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. The menu, Part 1 and Part 2
-need a Game Boy Color or compatible. A Game Boy goes straight to Classic, in gray.
+The script refuses any other input. The result is 2 MiB with md5 `d4f875962092d6cd36783ffd1b12fb05`,
+for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It is for the Game Boy Color
+and compatible consoles only: a Game Boy shows a message instead.
 
 ## Tested
 

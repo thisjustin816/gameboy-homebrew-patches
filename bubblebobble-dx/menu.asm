@@ -16,10 +16,10 @@ boot::                       ; A = $11 on a Game Boy Color
     inc l
     ld [hl],$02
     cp $11
-    jp nz,$0150              ; a Game Boy goes straight to Classic, the only game here made for both
     ld a,MENUBANK
     ld [$2000],a
-    jp menu
+    jp z,menu
+    jp needs_color
 start_game::                 ; A = ROM bank, HL = entry
     ld [$2000],a
     ld a,$11
@@ -30,6 +30,40 @@ SECTION "entry",ROM0[$0100]
     jp boot
 
 SECTION "menu",ROMX[$4000],BANK[1]
+; A Game Boy only gets a message. The writes to registers that it lacks do nothing.
+needs_color:
+    di
+    ld sp,$FFFE
+    call lcd_off
+    call clear_video
+    ld hl,message_tiles
+    ld de,$8010              ; tile 0 stays blank
+    ld b,LOW(message_map-message_tiles)     ; 0 for 256
+ASSERT message_map-message_tiles<=256
+.tiles:
+    ld a,[hl+]
+    ld [de],a
+    inc de
+    dec b
+    jr nz,.tiles
+    ld de,$9800+32*7
+    ld b,96
+.map:
+    ld a,[hl+]
+    ld [de],a
+    inc de
+    dec b
+    jr nz,.map
+    xor a
+    ldh [$FF42],a
+    ldh [$FF43],a
+    ld a,%11100100
+    ldh [$FF47],a
+    ld a,%10010001
+    ldh [$FF40],a
+.stay:
+    jr .stay
+
 menu::
     di
     ld sp,$FFFE

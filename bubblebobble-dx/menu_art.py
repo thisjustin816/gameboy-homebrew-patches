@@ -4,6 +4,7 @@ menu_map.py says where the art is; the colors of the two Game Boy logos are chos
 import menu_map as at
 
 TITLES = ("CLASSIC", "PART 1", "PART 2")
+MESSAGE = "THIS GAME NEEDS A", "", "GAME BOY COLOR"      # on a Game Boy
 WHITE, BLACK = 0x7FFF, 0x0000
 
 
@@ -214,6 +215,11 @@ def assembly(classic, part1, part2):
         lines += [f"    db {bank}", f"    dw ${address:04X},{len(raw)}"]
         data(raw)
     lines.append("    db $FF")
+    letters = sorted(set("".join(MESSAGE)) - {" "})
+    lines.append("message_tiles:")
+    data(b"".join(tile_at(classic, at.CLASSIC_ALPHABET + 16 * (ord(letter) - ord("A"))) for letter in letters))
+    lines.append("message_map:")
+    data(bytes(letters.index(letter) + 1 if letter != " " else 0 for line in MESSAGE for letter in line.center(20).ljust(32)))
     lines.append('SECTION "menu sprites",ROMX[$7B00],BANK[1]')
     lines.append("menu_sprites:             ; one page a game, so that the sprite copy can start at $xx00")
     for _, sprites, _ in screens:
