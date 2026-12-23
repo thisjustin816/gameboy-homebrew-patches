@@ -132,7 +132,7 @@ python3 patch.py "Bubble Bobble (USA, Europe).gb" --color -o "Bubble Bobble (col
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
 replaces and that the space the code goes into is unused, and rebuilds the
 same IPS. The save is `bb1save.asm` and the tile fix is `bb1tiles.asm`, both
-assembled by [`common/asm.py`](../common/asm.py). The colors are `bb1color.py`
+assembled by [`common/asm.py`](https://github.com/thisjustin816/gb-patch-tools/blob/main/asm.py). The colors are `bb1color.py`
 and `bb1color.asm`, with the solid sprites made by `bb1art.py`, which [Bubble Bobble DX](https://github.com/thisjustin816/bubblebobbledx) shares,
 and `bb1colorhome.asm` ties them into this ROM.
 

@@ -144,7 +144,7 @@ python3 patch.py "Bubble Bobble Part 2 (USA, Europe).gb" --color -o "Bubble Bobb
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
 replaces, confirms nothing else jumps into the retired scroll routine, and
 rebuilds the same IPS. The tearing fix is `bb2scroll.asm` and the save is
-`bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py). The colors
+`bb2save.asm`, both assembled by [`common/asm.py`](https://github.com/thisjustin816/gb-patch-tools/blob/main/asm.py). The colors
 are `bb2color.py`, `bb2title.py` for the title's logo, and `bb2color.asm`,
 which [Bubble Bobble DX](https://github.com/thisjustin816/bubblebobbledx) shares. `bb2colorhome.asm` ties
 them into this ROM.
