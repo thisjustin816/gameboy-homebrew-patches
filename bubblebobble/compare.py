@@ -117,6 +117,11 @@ def start(pair, number):
         raise AssertionError(f"round {number} did not start")
 
 
+def length(number, frames):
+    """How long to play a round: a boss takes more than 300 frames to come."""
+    return frames if number % 25 else max(frames, 600)
+
+
 def play(pair, number, frames, tiles=None):
     """Play a round with random buttons. tiles is from redrawn, or None on a Game Boy. Return how many bubbles were left out of a
     frame."""

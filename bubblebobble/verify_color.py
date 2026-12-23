@@ -42,8 +42,9 @@ def main():
             if args.columns:
                 print(f"every tile drawn, {compare.columns(pair, tiles)} full columns that came late in the plain patch")
             else:
-                waited = compare.play(pair, number, args.frames, tiles)
-                print(f"round {number}: {args.frames} frames equal; {waited} bubbles waited a frame", flush=True)
+                frames = compare.length(number, args.frames)
+                waited = compare.play(pair, number, frames, tiles)
+                print(f"round {number}: {frames} frames equal; {waited} bubbles waited a frame", flush=True)
             if len(pair.differences(CART)):
                 raise AssertionError(f"round {number}: the save differs")
             pair.close()

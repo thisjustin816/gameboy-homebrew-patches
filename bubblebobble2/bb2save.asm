@@ -149,6 +149,7 @@ pfs_tile:
     ld (Q_HIGH),a
     xor a
     ld (Q_COUNT),a
+    ld (Q_END),a                ; nothing after this one
     ld a,d
     ld (Q_TILE),a
     ld a,2
