@@ -16,11 +16,12 @@ COLOR_BANK = 9
 CODE = 0x4300                       # bb2color.asm, after the code in bb2colorhome.asm
 CGB_FLAG = 0x143
 
-# (address, original instruction, label) in bank 0. Each becomes a call to the label.
+# (offset, original instruction, label). Each becomes a call to the label.
 CALL = 0xCD
 HOOKS = (
     (0x015C, "cd963f", "boot"), (0x0211, "ea72ce", "logic_done"), (0x02BB, "cda53f", "graphics"),
     (0x02CF, "cdb83f", "map"), (0x02F5, "cdb83f", "map"), (0x0314, "cdb83f", "map"), (0x031A, "cdb83f", "map"),
+    (0x06D22, "cd5326", "touch"),
 )
 # What bb2colorhome.asm replaces: the jobs of the VBlank handler, and two pieces that the game never runs. Start, end, first bytes
 REPLACED = ((0x0242, 0x0275, "fa02c1e601c49c02"), (0x1A0B, 0x1A46, "3e01ea81c4"), (0x3F17, 0x3F76, "f08dd610cb"))
@@ -35,7 +36,7 @@ def colorize(rom):
         color, names = assemble(work, "color", (HERE / "bb2color.asm").read_text(), defines={"ADDRESS": CODE})
         home, home_names = assemble(work, "home", (HERE / "bb2colorhome.asm").read_text(), defines={
             "COLOR_BANK": COLOR_BANK, "COLOR": CODE,
-            **{name.upper(): names[name] for name in ("color_graphics", "color_map", "color_blocks", "color_frame")}})
+            **{name.upper(): names[name] for name in ("color_graphics", "color_map", "color_blocks", "color_frame")}}, include=(HERE,))
     start = COLOR_BANK * BANK
     if set(rom[start:start + BANK]) != {0xFF}:
         raise SystemExit(f"bank {COLOR_BANK} is in use")
@@ -48,7 +49,7 @@ def colorize(rom):
     for address, original, label in HOOKS:
         original = bytes.fromhex(original)
         if rom[address:address + 3] != original:
-            raise SystemExit(f"{address:#06x}: expected {original.hex()}")
+            raise SystemExit(f"{address:#07x}: expected {original.hex()}")
         target = home_names[label]
         out[address:address + 3] = bytes((CALL, target & 255, target >> 8))
     out[CGB_FLAG] = 0x80

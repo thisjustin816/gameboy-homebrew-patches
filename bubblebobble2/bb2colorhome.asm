@@ -1,5 +1,6 @@
-; What the color patch adds to Part 2 itself: calls to the color bank from bank 0, and in that bank the sprite order. Assembled with
-; the game's own addresses and laid over it by colorize.py. Nothing here runs on a Game Boy.
+; What the color patch adds to Part 2 itself: calls to the color bank from bank 0, and in that bank the sprite order and a quicker
+; check for objects that touch. Assembled with the game's own addresses and laid over it by colorize.py. Nothing here runs on a
+; Game Boy.
 ;
 ; The processor runs at double speed. That pays for the colors, and it removes the slowdowns: the original often needs more than one
 ; frame for its logic, and at double speed that fits in one. The game takes its pace from VBlank, so nothing else gets faster.
@@ -15,8 +16,8 @@ DEF DMA_PAGE  EQU $FF81          ; in the sprite DMA routine: the table's addres
 DEF OBJECTS   EQU $DA80          ; from bb2color.asm: the palette of each pair of sprite tiles
 DEF ORDER_PAGE EQU $DB           ; and $DC
 DEF LINE_PAGE EQU $DD
+DEF TOUCHING  EQU $DB18          ; the code of bb2touch.asm, which runs from there to save the bank switch
 DEF TABLE     EQU $CC00          ; the sprite table for the DMA
-DEF CROWDED   EQU $DDFF          ; what the last count of the sprites on each line found: 0 or $FF
 DEF FLASH     EQU 7              ; object palette for a boss that is hit
 
 ; Functions of the color bank
@@ -28,6 +29,7 @@ DEF F_BLOCKS  EQU 4
 DEF F_FRAME   EQU 5
 
 INCLUDE "sprite_order.asm"
+INCLUDE "bb2touch.asm"
 
 ; The jobs of the VBlank handler, one for each bit of JOBS, lowest first. This is shorter than the original code there, which makes
 ; up for the calls that a Game Boy goes through for nothing.
@@ -116,6 +118,12 @@ logic_done:
 .end:
     ld [IN_LOGIC],a
     ret
+; 1:$6D22: does an object touch another one?
+touch:
+    ldh a,[H_SPEED]
+    inc a
+    jp nz,TOUCHING
+    jp $2653
 ASSERT @ <= $1A46
 
 SECTION "color entry",ROMX[$4000],BANK[COLOR_BANK]
@@ -150,6 +158,15 @@ entry:
     dec b
     jr nz,.clear
     ldh [$FF4F],a
+    ld hl,touch_code
+    ld de,TOUCHING
+    ld b,touch_end-touch_code
+.copy:
+    ld a,[hl+]
+    ld [de],a
+    inc e
+    dec b
+    jr nz,.copy
     ldh a,[H_SPEED]
     rlca
     ret c
@@ -222,22 +239,12 @@ logic:
     ret
 
 crowded:                         ; carry if a line has more than 10 sprites
-    ldh a,[$FF44]
-    cp 144-34
-    jr c,.count
-    cp 144
-    jr nc,.count
-    ld a,[CROWDED]               ; late in a long frame: the count would make it a slow one, so use the last result
-    rra
-    ret
-.count:
-    call count_lines
-    sbc a
-    ld [CROWDED],a
-    ret
-count_lines:
     carry_if_crowded LINE_PAGE
 sort:
     sort_sprites ORDER_PAGE
     ret
+touch_code:
+    touching
+touch_end:
+ASSERT TOUCHING+touch_end-touch_code <= (ORDER_PAGE+1)<<8
 ASSERT @ <= COLOR

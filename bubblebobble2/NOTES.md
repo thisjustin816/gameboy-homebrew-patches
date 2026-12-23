@@ -33,6 +33,15 @@ what the patch changes.
 - With LCDC bit 0 off, a Game Boy shows white. In color mode that bit only
   changes priority, so the color patch loads white palettes.
 
+## Objects
+
+- Up to 20 enemies and items, one byte each in tables: kind at `$C185` (0 is
+  none), state at `$C24D`, column at `$C2C5`, line at `$C2ED`. The loop over them
+  is at bank 1 `$6CF2`, with the current one's number in `$C5EE`.
+- In frames with bits 1 and 2 of `$C109` clear, the loop calls `$2653` for each
+  one. It looks for a later object within 7 pixels both ways, and leaves the side
+  in `$C61E` and 3 in `$C5F3`.
+
 ## The patch
 
 - `far8`, the switch to bank 8, clobbers A and F, as the game's own bank
