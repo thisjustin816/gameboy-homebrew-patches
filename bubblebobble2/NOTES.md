@@ -24,6 +24,9 @@ what the patch changes.
 - Otherwise the handler (`$0220`) copies the sprites, does the jobs in `$C102`,
   one for each bit, and reads the buttons. All writes to tiles and maps are
   jobs. Graphics copies are described at `$C15C`, and the map writer is `$3FB8`.
+- A map write is a packet at `$C111`: address (high, low), count - 1 with the kind
+  in bits 6 and 7, then the tiles. The writer reads packets until a zero. The
+  copiers don't add one, so a packet's data has to end in it; not all of it does.
 - The game never uses `$DA7E`-`$DDFF`, and `$CC00`-`$CCFF` only gets
   cleared at boot. The color patch uses them.
 - `$1A0B`-`$1A45` and `$3F17`-`$3F75` are code that nothing calls.

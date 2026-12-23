@@ -1,22 +1,24 @@
 # Bubble Bobble Part 2: tearing fix, saved password and color
 
 A patch for Bubble Bobble Part 2 (Game Boy) that stops the screen from tearing
-while the camera scrolls, and remembers the last stage started, offering its
-password on the PASSWORD screen. A second patch does the same and adds full
-color for the Game Boy Color.
+while the camera scrolls, and stops pausing from damaging a sprite's graphics.
+It also remembers the last stage started and offers its password on the
+PASSWORD screen. A second patch does the same and adds full color for the Game
+Boy Color.
 
 - Game: Bubble Bobble Part 2 (USA, Europe), 128 KB, MBC1
 - Stock md5: `8bbb9ba0d72548706e4e5eba1b3a9fe1`
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `f2ef3b62b6859cc89bbb8494bb4057b2` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `d988037e8ed4c34a11285ca1bb789da3` |
+| `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix, the pause fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `e63eddf4fe4310050df158dac36a3276` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `dcbd809f296e9f2d76c8a1f3e49b73ca` |
 
 Apply one of them, not both. They use the same save.
 
 ## Versions
 
+- **v1.2:** adds the pause fix and the color patch. Saves from v1.0 and v1.1 still work.
 - **v1.1:** one patch with the tearing fix and the saved password. The IPS is byte for byte the one v1.0 shipped as the save patch, so a ROM made from it is unchanged. Only the tearing-only patch is gone.
 - **v1.0:** the first release, two patches: the tearing fix alone, and the tearing fix with the saved password.
 
@@ -71,6 +73,25 @@ The one-time scroll resets at state changes (`$2BB6`, `$29D5`, `$2AF0`,
 `$18BEB` and others) and the scroll-rounding writes (`$15D4`, `$0A6A`) are left
 as stock. Some of them read the register back in the same frame, so deferring
 them would change behavior.
+
+## The pause fix
+
+The game changes the background by leaving a packet for its VBlank handler: an
+address, a count and the tiles, with a zero after the last packet. Some of the
+packets of a pause have no zero. The handler then reads the bytes left over
+from older packets and writes to the addresses they happen to hold. Some of
+those writes reach the sprite graphics at `$8200`, and part of a sprite is
+blank until the game loads those tiles again. A few lines of the story and the
+symbols typed on the PASSWORD screen have the same fault.
+
+In the patched game, every packet ends with a zero.
+
+| Where | Change |
+|---|---|
+| Packet copy `$2C97` | Adds the zero after the bytes it copies |
+| The other two copies, bank 2 `$7C24` and bank 7 `$750F` | End in that code |
+| Password symbol, bank 7 `$79ED` | Adds the zero |
+| Six texts in bank 7, `$7688` to `$7813` | Their lengths counted one byte too many |
 
 ## The saved password
 
@@ -176,16 +197,21 @@ of level 1. All of it passes.
   same states and the same scroll values every frame. Stock tears 56 to 116
   times per 100 frames and the patched ROM never does.
 - **Everything else is stock.** From the same starting state, the game's memory
-  (outside the stack page) and its sprites are identical at each VBlank for the
-  first 681 to 1300 frames on four seeds. Over those frames, every picture
-  that differs is on or next to a frame stock tore. A control patch that never
-  applies the scroll differs from stock on 90 other frames.
+  (outside the stack page and the packet buffer) and its sprites are identical
+  at each VBlank for the first 681 to 1300 frames on four seeds. Over those
+  frames, every picture that differs is on or next to a frame stock tore. A
+  control patch that never applies the scroll differs from stock on 90 other
+  frames.
 - **No stale overwrite.** Over 18000 frames, none of the direct scroll writes
   left in place ran while a deferred value was pending, which would have let
   VBlank overwrite it with an old value.
 - **Power-on.** With `$FF` in the borrowed HRAM bytes when the game starts,
   the patched title never leaves scroll 0,0. Without the boot clear, one frame
   gets 255,255.
+- **Pausing.** Of the background writes in a run that pauses six times, 216 of
+  387 go to a wrong address in the stock game, and none of 171 in the patched
+  one. Typing a password has 4 of 8 and none of 4. All 68 texts now end where
+  the handler stops reading; 7 did not.
 
 The save checks:
 
@@ -235,9 +261,10 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
   Game Boy Color, every background tile has its own palette, and the sprites are
   in left-to-right order wherever no line has more than 10.
 - **Speed.** Of 24,000 frames as a Game Boy Color, the plain patch slows down in
-  264 and the color patch in none. As a Game Boy, 263 and 272. A run of 600 frames
-  of every stage had seven frames that took two VBlanks at either speed, because
-  the game itself waits for the second one.
+  264 and the color patch in none. As a Game Boy, 264 and 274. Over 1500 frames
+  of every stage in color, 120,000 in all, the counts are 4246 and two. Five of
+  those frames kept the game's own sprite order, because the frame ran too long
+  to sort them.
 - **Longer play.** The title, the menus, losing, four story scenes, and runs that
   clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77
   through the ending: memory, sound and the save are equal, on both consoles.

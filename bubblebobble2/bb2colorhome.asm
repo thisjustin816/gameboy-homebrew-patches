@@ -16,6 +16,7 @@ DEF OBJECTS   EQU $DA80          ; from bb2color.asm: the palette of each pair o
 DEF ORDER_PAGE EQU $DB           ; and $DC
 DEF LINE_PAGE EQU $DD
 DEF TABLE     EQU $CC00          ; the sprite table for the DMA
+DEF CROWDED   EQU $DDFF          ; what the last count of the sprites on each line found: 0 or $FF
 DEF FLASH     EQU 7              ; object palette for a boss that is hit
 
 ; Functions of the color bank
@@ -220,7 +221,21 @@ logic:
     ei
     ret
 
-crowded:
+crowded:                         ; carry if a line has more than 10 sprites
+    ldh a,[$FF44]
+    cp 144-34
+    jr c,.count
+    cp 144
+    jr nc,.count
+    ld a,[CROWDED]               ; late in a long frame: the count would make it a slow one, so use the last result
+    rra
+    ret
+.count:
+    call count_lines
+    sbc a
+    ld [CROWDED],a
+    ret
+count_lines:
     carry_if_crowded LINE_PAGE
 sort:
     sort_sprites ORDER_PAGE

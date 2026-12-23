@@ -35,6 +35,8 @@ KEYS = ["left", "right", "up", "down", "a", "b"]
 MAIN_LOOP_WAIT = 0x0215                 # the main loop's wait for the VBlank flag
 VBLANK_ENTRY = 0x0220
 VBLANK_EXIT = 0x0279                    # the handler's pops, after its scroll and DMA work
+PACKET = range(0xC111, 0xC131)          # the background packet, where a zero after the last tile replaces an old byte
+MAP_WRITER = 0x3FBE                     # writes one packet's tiles to the address in HL
 LATE_SITES = {0x2BB6, 0x2BB8}           # one-time SCX/SCY resets the patch leaves alone
 failures = []
 
@@ -125,6 +127,8 @@ def footprint(stock, patched):
     allowed |= {PROFILE["boot_call"][0] + k for k in range(3)}
     for off, *_ in PROFILE["direct_writes"]:
         allowed |= {off, off + 1}
+    for off, _, new in PROFILE["packet_ends"]:
+        allowed |= set(range(off, off + len(new) // 2))
     allowed |= {0x14E, 0x14F}
     pieces, _ = P.assemble_save(PROFILE, PROFILE["org_body"] + len(code))
     for org, blob in pieces:
@@ -307,7 +311,9 @@ def same_game(stock, patched):
         got = []
 
         def on_vblank(pb):
-            got.append((bytes(pb.memory[0xC000:0xCF00]) + bytes(pb.memory[0xD000:0xE000]),
+            memory = pb.memory
+            memory = bytes(memory[0xC000:PACKET.start]) + bytes(memory[PACKET.stop:0xCF00]) + bytes(memory[0xD000:0xE000])
+            got.append((memory,
                         bytes(pb.memory[0xFE00:0xFEA0])))
         screens, tears, _ = play(rom, seed, frames, state, on_vblank, watch_writes=True)
         return got, screens, {t[0] for t in tears}
@@ -571,6 +577,58 @@ class Title:
         return out
 
 
+def text_ends(rom):
+    """How many texts of the story and the other text screens don't end where the VBlank handler stops reading them. The copy is
+    their bytes and what the copier leaves in B, 0, after them."""
+    rom, wrong = open(rom, "rb").read(), 0
+    adds_zero = rom[0x1F50F:0x1F512] == bytes.fromhex("c39f2c")
+    for entry in range(0x1F515, 0x1F515 + 2 * 68, 2):
+        at = 0x18000 + int.from_bytes(rom[entry:entry + 2], "little")
+        text = rom[at + 1:at + 1 + rom[at]] + b"\0" * adds_zero
+        read = 0
+        while read + 2 < len(text) and text[read]:
+            read += 4 + (text[read + 2] & 0x3F)
+        wrong += read >= len(text) or any(text[read:])
+    return wrong
+
+
+def map_writes(rom, state):
+    """Addresses of the background writes in runs that pause and look around, and in typing a password."""
+    seen = []
+
+    def watch(pb):
+        pb.hook_register(0, MAP_WRITER, lambda _: seen.append(pb.register_file.HL), None)
+    pb = PyBoy(rom, window="null", sound_emulated=False)
+    with open(state, "rb") as f:
+        pb.load_state(f)
+    watch(pb)
+    for keys in ("start", "select", "right", "start", "a", "start", "start") * 6:
+        pb.button(keys, 5)
+        pb.tick(40, True)
+    pb.stop(save=False)
+    paused = len(seen)
+    t = Title(rom_copy(rom))
+    t.open_password()
+    watch(t.pb)
+    t.type_symbols([4, 8, 10, 36])
+    t.pb.stop(save=False)
+    return seen[:paused], seen[paused:]
+
+
+def packets(stock, patched):
+    print("background packets")
+    state = level_one_state(stock)
+    check(text_ends(stock) == 7 and text_ends(patched) == 0,
+          f"{text_ends(stock)} texts have no end in the stock game, {text_ends(patched)} in the patched one")
+
+    def outside(writes):
+        return [hex(at) for at in writes if not 0x9800 <= at < 0xA000]
+    for what, before, after in zip(("pausing", "typing a password"), map_writes(stock, state), map_writes(patched, state)):
+        check(outside(before) and after and not outside(after),
+              f"{what}: {len(outside(before))} of {len(before)} background writes go to a wrong address in the stock game, "
+              f"{len(outside(after))} of {len(after)} in the patched one")
+
+
 def saving(stock, patched):
     print("saving the last stage")
     ZERO = [0, 0, 0, 0]
@@ -801,6 +859,7 @@ def main():
     power_on(stock, patched)
     same_game(stock, patched)
     saving(stock, patched)
+    packets(stock, patched)
     print()
     if failures:
         for f in failures:

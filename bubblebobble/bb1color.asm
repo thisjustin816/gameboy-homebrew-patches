@@ -362,10 +362,7 @@ color_registers:
     ld a,[SPECIAL]
     and a
     jr z,.pink
-    ld a,[SCENE]
-    and a
-    jr z,special_palette
-    push bc                      ; a scene shows both
+    push bc
     call special_palette
     pop bc
 .pink:
