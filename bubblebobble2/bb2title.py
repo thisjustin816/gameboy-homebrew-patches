@@ -13,7 +13,7 @@ ROWS = (                            # (column, tiles) for each row from FIRST_RO
     *((3, " ".join(f"{16 * row + column:02X}" for column in range(14))) for row in range(1, 8)),
     (6, "0E 0F 2E 2F 4E 4F 6E 6F 04"), (6, "1E 1F 3E 3F 5E 5F 7E 7F"),
 )
-MAP_ROWS = 13                       # as many as the collection's menu shows
+MAP_ROWS = 13                       # as many as Bubble Bobble DX's menu shows
 LETTERS_TOP = 80                    # the line from which every filled shape is part of the words PART 2
 
 MAGENTA, NAVY, GOLD = (255, 0, 214), (0, 24, 41), (247, 189, 0)

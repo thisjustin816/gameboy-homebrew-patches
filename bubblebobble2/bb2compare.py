@@ -6,7 +6,7 @@ from sameboy import DOWN, FRAME, RAM, START, VRAM, buttons
 HOOKS = (0x220, 0x21A)              # the VBlank handler, and the end of a frame's logic, which is where a slow frame ends too
 TITLE, PLAYING = 0x387F, 0x390      # the game's current routine
 
-# Times and interrupt state, the main loop's stack, and pointers to routines that the collection moves
+# Times and interrupt state, the main loop's stack, and pointers to routines that Bubble Bobble DX moves
 FREE = {0xBCA, 0xBCB, 0x102, 0x111, 0x112, 0x154, *range(0x16A, 0x16D), *range(0x3C2, 0x3EA), *range(0xC00, 0xCA0), *range(0xF00, 0xF80)}
 
 

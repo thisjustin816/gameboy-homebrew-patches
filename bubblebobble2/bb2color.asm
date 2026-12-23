@@ -1,4 +1,4 @@
-; Part 2's colors, in their own bank. Used by the color patch (bb2colorhome.asm) and by the collection (part2.py). ADDRESS is where
+; Part 2's colors, in their own bank. Used by the color patch (bb2colorhome.asm) and by Bubble Bobble DX (part2.py). ADDRESS is where
 ; the code goes. The game writes tiles and background maps only in its VBlank handler, so the
 ; handler calls color_graphics after a graphics copy and color_map or color_blocks after a map write. They look up
 ; palettes by where the graphics came from (bb2color.py). color_frame runs once a frame after the handler and

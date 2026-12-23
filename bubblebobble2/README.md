@@ -146,7 +146,7 @@ replaces, confirms nothing else jumps into the retired scroll routine, and
 rebuilds the same IPS. The tearing fix is `bb2scroll.asm` and the save is
 `bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py). The colors
 are `bb2color.py`, `bb2title.py` for the title's logo, and `bb2color.asm`,
-which the [collection](../bubblebobble-dx/) shares. `bb2colorhome.asm` ties
+which [Bubble Bobble DX](https://github.com/thisjustin816/bubblebobbledx) shares. `bb2colorhome.asm` ties
 them into this ROM.
 
 ## How it was tested

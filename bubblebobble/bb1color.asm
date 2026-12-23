@@ -1,5 +1,5 @@
-; The first game's colors and its sprite table, in their own ROM bank. Used by the color patch (bb1colorhome.asm) and by the
-; collection (part1.py). They call it with the stack at $CCF0, WRAM bank 2 at $D000 and interrupts off. HL, DE and B are
+; The first game's colors and its sprite table, in their own ROM bank. Used by the color patch (bb1colorhome.asm) and by
+; Bubble Bobble DX (part1.py). They call it with the stack at $CCF0, WRAM bank 2 at $D000 and interrupts off. HL, DE and B are
 ; arguments, C is the function.
 ;
 ; With GRAY defined, this is only the sprite table for a Game Boy, which has no palettes and no other WRAM banks. The game never
