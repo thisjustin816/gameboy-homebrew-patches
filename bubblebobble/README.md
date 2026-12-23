@@ -11,7 +11,7 @@ color for the Game Boy Color, and whole bubbles.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble-tilefix-savedpassword.ips` | The missing tile fix, and the saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. The ROM stays 128 KB, and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `a1fa04fbb40b9a3f9843975266793efc` |
-| `BubbleBobble-color-tilefix-savedpassword.ips` | All of the above, full color on a Game Boy Color, and whole bubbles on every console. The ROM is 256 KB. | `12cb14cb3cc8d2f47e43e32263349045` |
+| `BubbleBobble-color-tilefix-savedpassword.ips` | All of the above, full color on a Game Boy Color, and whole bubbles on every console. The ROM is 256 KB. | `ae0945440084d1f47173f31c4d92052e` |
 
 Apply one of them, not both. They use the same save.
 
@@ -60,8 +60,9 @@ across a re-patch.
 
 On a Game Boy Color, everything is in full color: seven palettes for the
 sprites, and up to eight for each screen's background. The colors are the ones
-Classic Bubble Bobble uses. The art is the original's. On a Game Boy, the game
-stays in its four shades.
+Classic Bubble Bobble uses. The characters and items are the original's drawings,
+but solid: their see-through eyes, bellies and highlights get light colors. On a
+Game Boy, the game keeps its own art and its four shades.
 
 **Whole bubbles.** The original draws half of each bubble in one frame and the
 other half in the next, so every bubble flickers. The color patch draws both
@@ -121,7 +122,7 @@ a new name. The patch only applies to the stock md5 above.
 
 ## Building it
 
-Python 3. The color patch also needs RGBDS 0.9.0:
+Python 3. The color patch also needs NumPy and RGBDS 0.9.0:
 
 ```
 python3 patch.py "Bubble Bobble (USA, Europe).gb" -o "Bubble Bobble (USA, Europe) [Tile fix and password save patch by thisJUSTin816 v1.1].gb" --ips BubbleBobble-tilefix-savedpassword.ips
@@ -132,7 +133,7 @@ python3 patch.py "Bubble Bobble (USA, Europe).gb" --color -o "Bubble Bobble (col
 replaces and that the space the code goes into is unused, and rebuilds the
 same IPS. The save is `bb1save.asm` and the tile fix is `bb1tiles.asm`, both
 assembled by [`common/asm.py`](../common/asm.py). The colors are `bb1color.py`
-and `bb1color.asm`, which the [collection](../bubblebobble-dx/) shares,
+and `bb1color.asm`, with the solid sprites made by `bb1art.py`, which the [collection](../bubblebobble-dx/) shares,
 and `bb1colorhome.asm` ties them into this ROM.
 
 ## How it was tested

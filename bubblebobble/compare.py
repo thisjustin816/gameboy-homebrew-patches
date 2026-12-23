@@ -4,11 +4,13 @@ from collections import Counter, deque
 
 import numpy as np
 
+import bb1art
 import bb1color
 from palettes import color
 from sameboy import DOWN, OBJECT_COLORS, RAM, START, VRAM, A, buttons
 
 HOOKS = (0xCB8, 0xC78)              # the end of the VBlank handler, and where it draws the queued tiles
+COLOR_HOOKS = (0xCB9, 0xC78)        # the same in the color patch, which has one more call at the end
 
 
 def ram(pair):
@@ -29,6 +31,32 @@ REGISTER_TILES = {0x700, 0x703, 0x705, 0x70C, 0x715}
 BOSS_CHARACTERS = 20
 TILES = bytes(bb1color.tile_palettes())
 OBJECTS = [[color(rgb) for rgb in palette] for palette in bb1color.OBJECTS.values()]
+
+
+def redrawn(rom):
+    """{a sprite tile of the game's own: what bb1art.py makes of it, which depends on where it is}"""
+    drawn, tiles = bb1art.redraw(rom, bb1color.SPRITES), {}
+    listed = [(start, start + size) for start, size, *_ in bb1color.SPRITES]
+    for start, end in (*bb1art.REGIONS, *listed):
+        for at in range(start, end, 16):
+            tiles.setdefault(rom[at:at + 16], set()).add(drawn[at:at + 16])
+    return tiles
+
+
+def wrong_tiles(pair, tiles):
+    """Places in video memory that differ from the first copy's, apart from the sprites that are redrawn. A redrawn sprite must not
+    have the original graphics, and the background must not use a redrawn one."""
+    own, port = (machine.memory(VRAM)[:0x2000] for machine in pair.machines)
+    wrong = set((np.nonzero(own[0x1800:] != port[0x1800:])[0] + 0x1800).tolist())
+    shown = {tile * 16 if tile > 127 or pair.own.peek(0xFF40) & 16 else 0x1000 + tile * 16 for tile in set(own[0x1800:].tolist())}
+    own, port = own[:0x1800].tobytes(), port[:0x1800].tobytes()
+    for at in range(0, 0x1800, 16):
+        before, after = own[at:at + 16], port[at:at + 16]
+        if after != before and at in shown or after not in tiles.get(before, {before}) and at < 0x1000:
+            wrong |= {at + byte for byte in range(16) if before[byte] != after[byte]} - REGISTER_TILES if after != before else {at}
+        elif after != before and after not in tiles.get(before, ()):
+            wrong.add(at)
+    return wrong
 
 
 def visible(table):
@@ -66,10 +94,13 @@ def colored(machine):
     table = np.frombuffer(TILES, np.uint8)[scene * 256:][:256]
     if (table[video[0x1800:0x2000]] != video[0x3800:0x4000]).any():
         return False
-    if machine.peek(0xFF48) != 0xE4 or machine.peek(0xFF49) != 0xE4:        # fading
+    if machine.peek(0xFF48) != 0xE4 or machine.peek(0xFF49) not in (0xE4, 0xD8):        # fading
         return True
     objects = machine.memory(OBJECT_COLORS)[:64].view("<u2").reshape(8, 4)[:, 1:].tolist()
-    return objects[:7] == OBJECTS[:7] and objects[7] in OBJECTS[7:]
+    last = objects[7]
+    if machine.peek(0xFF49) == 0xD8 and last != OBJECTS[7]:                 # a boss, with two shades swapped
+        last = [last[1], last[0], last[2]]
+    return objects[:7] == OBJECTS[:7] and last in OBJECTS[7:]
 
 
 def save(number):
@@ -86,15 +117,17 @@ def start(pair, number):
         raise AssertionError(f"round {number} did not start")
 
 
-def play(pair, number, frames, in_color=True):
-    """Play a round with random buttons. Return how many bubbles were left out of a frame."""
+def play(pair, number, frames, tiles=None):
+    """Play a round with random buttons. tiles is from redrawn, or None on a Game Boy. Return how many bubbles were left out of a
+    frame."""
+    in_color = tiles is not None
     for machine in pair.machines:
         machine.sound()
     lists, waited, characters = deque(maxlen=4), 0, 18 if number % 25 else BOSS_CHARACTERS
     for frame, keys in zip(range(frames), buttons(number)):
         pair.step(keys)
         wrong = ram(pair)
-        if frame and set(pair.differences(VRAM, 0x2000).tolist()) - REGISTER_TILES:
+        if frame and wrong_tiles(pair, tiles or {}):
             wrong.append("video memory")
         lists.append(pair.own.memory(RAM)[0x100:0x1F8].reshape(-1, 4).tolist())
         # The picture comes from the list of two frames before, or an older one after a slow frame: the one that the game used
@@ -126,7 +159,7 @@ def queued_tiles(machine):
     return tiles
 
 
-def columns(pair):
+def columns(pair, redrawn_tiles=None):
     """Item effect 37 makes the game draw a full column of tiles late in VBlank. Every tile must reach video memory. Returns how
     many full columns the first copy draws late."""
     late = 0
@@ -140,7 +173,7 @@ def columns(pair):
         late += len(tiles) == 32 and line not in range(144, 148)
         pair.run()
         video = pair.port.memory(VRAM)
-        if any(video[address - 0x8000] != tile for address, tile in tiles.items()) or len(pair.differences(VRAM, 0x2000)):
+        if any(video[address - 0x8000] != tile for address, tile in tiles.items()) or wrong_tiles(pair, redrawn_tiles or {}):
             raise AssertionError(f"frame {frame}: tiles are missing")
     if not late:
         raise AssertionError("no column was drawn late, so this checked nothing")

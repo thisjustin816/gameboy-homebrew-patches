@@ -27,7 +27,12 @@ DEF F_BLOCKS  EQU 9
 DEF F_ONE     EQU 10
 DEF F_PAIR    EQU 11
 DEF F_TWO     EQU 12
-DEF F_FIRST   EQU 13           ; clears the color bank's variables, and sets double speed
+DEF F_FIRST   EQU 13           ; clears the color bank's variables, makes the graphics, and sets double speed
+DEF F_REDRAW  EQU 14
+DEF F_END     EQU 15
+; WRAM bank 2. The graphics that bb1art.py redraws are in WRAM banks 3 to 6.
+DEF PENDING   EQU $DC00          ; redrawn graphics that have to replace the game's: how many, then 6 bytes for each
+DEF LEFT      EQU $DCFF
 
 SECTION "rst order",ROM0[$0010]
     jp order_sprites
@@ -117,15 +122,18 @@ frame:
     ld c,F_QUEUE
     call far
     jp $0C7E
-; End of the VBlank handler: put the sprites in order, if that is not done yet and the next frame is not due
+wait:
+    push bc
+    call color_only
+    pop bc
+.line:
+    ldh a,[$FF44]
+    cp $91
+    jr c,.line
+    ret
+; End of the VBlank handler
 order_sprites:
-    ldh a,[DMA_PAGE]
-    cp $CC
-    ret z
-    ldh a,[$FF0F]
-    rrca
-    ret c
-    ld c,F_ORDER
+    ld c,F_END
     jp color_only
 ASSERT @ <= $02B8
 SECTION "boss table",ROM0[$02B8]
@@ -152,6 +160,11 @@ ENDR
     ld a,b
     or c
     jr nz,.loop
+    ld c,F_REDRAW
+    call color_only
+    xor a
+    ld b,a
+    ld c,a
     ret
 ; The game's waits for the first line of VBlank before it copies graphics. Return with no carry.
 wait_blocks:                     ; $171F: B blocks from DE to HL
@@ -165,15 +178,7 @@ wait_one:                        ; $1763: from HL to DE, and from [$FFAF] to the
     jr wait
 wait_pair:                       ; $17E7: from HL to DE, and from [$FFA1]
     ld c,F_PAIR
-wait:
-    push bc
-    call color_only
-    pop bc
-.line:
-    ldh a,[$FF44]
-    cp $91
-    jr c,.line
-    ret
+    jr wait
 ASSERT @ <= $02F3
 
 ; The scene marks
@@ -203,9 +208,11 @@ entry:
     ret
 .function:
     ld a,c
+    cp F_TILES
+    jp z,tiles
     cp F_QUEUE
     jp c,COLOR                   ; bb1color.asm
-    jr z,queue
+    jp z,queue
     cp F_ONE
     jr c,.blocks
     jr z,.one
@@ -213,12 +220,15 @@ entry:
     jr z,.pair
     cp F_TWO
     jr z,.two
+    cp F_REDRAW
+    jp z,redraw
+    jr nc,.end
 ; F_FIRST
     call COLOR
 ; Double speed makes up for the colors and the sprite ordering. The game takes its time from the LCD.
     ldh a,[H_SPEED]
     rlca
-    ret c
+    jp c,make_graphics
     ldh a,[$FFFF]
     ld b,a
     xor a
@@ -230,7 +240,7 @@ entry:
     stop
     ld a,b
     ldh [$FFFF],a
-    ret
+    jp make_graphics
 .two:
     ld b,2
 ; Palettes for B blocks of 32 bytes that go from DE to HL. Then the sprite order, because the copy takes VBlank's start.
@@ -251,7 +261,7 @@ entry:
     push de
     push bc
     ld b,1
-    call COLOR_TILES
+    call tiles
     pop hl
     pop de
     ld a,[hl+]
@@ -262,17 +272,289 @@ entry:
     ld e,a
     ld b,1
 .last:
-    call COLOR_TILES
+    call tiles
     ldh a,[$FF44]
     cp 144
     ret nc
+    jr .order
+; The end of the VBlank handler: put the sprites in order, if that is not done yet and the next frame is not due
+.end:
+    call redraw
+.order:
     ldh a,[DMA_PAGE]
     cp $CC
     ret z
-    ldh a,[$FF0F]                ; the next frame is already due
+    ldh a,[$FF0F]
     rrca
     ret c
     jp COLOR_ORDER
+
+; Palettes for B blocks of 32 bytes that go from HL to DE. If bb1art.py redraws them, note where the new ones are, because the game
+; copies its own.
+tiles:
+    ld c,1                       ; what COLOR takes
+    ld a,d
+    and $F0
+    cp $80
+    jp nz,COLOR_TILES
+    push bc
+    push de
+    push hl
+    push de
+    push bc
+    ld d,h
+    ld e,l
+    ld hl,REGIONS
+.region:                         ; for DE in bank $FFD6
+    ld a,[hl+]
+    and a
+    jr z,.none
+    ld b,a
+    ldh a,[H_BANK]
+    cp b
+    jr nz,.other
+    ld a,e                       ; BC = DE - the first address
+    sub [hl]
+    ld c,a
+    inc hl
+    ld a,d
+    sbc [hl]
+    ld b,a
+    inc hl
+    jr c,.past
+    ld a,c
+    sub [hl]
+    inc hl
+    ld a,b
+    sbc [hl]
+    inc hl
+    jr c,.found
+    jr .next
+.other:
+    inc hl
+    inc hl
+.past:
+    inc hl
+    inc hl
+.next:
+    inc hl
+    inc hl
+    inc hl
+    jr .region
+.none:
+    pop bc
+    pop de
+    jr .noted
+.found:
+    dec hl
+    dec hl
+    ld a,[hl+]                   ; the tiles from here to the end of the region, less 1
+    sub c
+    ld e,a
+    ld a,[hl+]
+    sbc b
+    swap a
+    and $F0
+    swap e
+    or e
+    dec a
+    ld [LEFT],a
+    ld a,[hl+]                   ; its WRAM bank
+    ld d,a
+    ld a,[hl+]
+    ld h,[hl]
+    ld l,a
+    add hl,bc
+    ld b,h                       ; D:BC = the new graphics
+    ld c,l
+    ld a,[PENDING]
+    ld e,a
+    inc a
+    ld [PENDING],a
+    ld a,e
+    add a
+    add e
+    add a
+    inc a
+    ld l,a
+    ld h,HIGH(PENDING)
+    ld a,d
+    ld [hl+],a
+    ld a,b
+    ld [hl+],a
+    ld a,c
+    ld [hl+],a
+    pop bc
+    pop de
+    ld a,d
+    ld [hl+],a
+    ld a,e
+    ld [hl+],a
+    ld a,[LEFT]                  ; a copy can go on past the end
+    ld c,a
+    ld a,b
+    add a
+    dec a
+    cp c
+    jr c,.all
+    ld a,c
+.all:
+    ld [hl],a
+.noted:
+    pop hl
+    pop de
+    pop bc
+    jp COLOR_TILES
+
+; Copy what is noted in PENDING to video memory
+redraw:
+    ld hl,PENDING
+    ld a,[hl]
+    and a
+    ret z
+    ld [hl],0
+    inc l
+    ld b,a
+.next:
+    ld c,$51
+    ld a,[hl+]
+    ld d,a
+REPT 4
+    ld a,[hl+]
+    ldh [c],a
+    inc c
+ENDR
+    ld a,[hl+]
+    ld e,a
+    ld a,d
+    ldh [$FF70],a
+    ldh a,[$FF40]
+    rlca
+    jr nc,.all
+    ldh a,[$FF44]
+    sub 144
+    cp 8
+    jr nc,.line
+.all:
+    ld a,e
+    ldh [$FF55],a
+    jr .copied
+.line:                           ; one tile in each HBlank
+    ldh a,[$FF41]
+    and 3
+    jr z,.line
+.drawing:
+    ldh a,[$FF41]
+    and 3
+    jr nz,.drawing
+    ldh [$FF55],a
+    dec e
+    bit 7,e
+    jr z,.line
+.copied:
+    ld a,2
+    ldh [$FF70],a
+    dec b
+    jr nz,.next
+    ret
+
+; Make the redrawn graphics in WRAM: the game's own, with the changes from CHANGES_BANK. This runs in WRAM, since it changes banks.
+make_graphics:
+    xor a
+    ld [PENDING],a
+    ld hl,.code
+    ld de,$CC00
+    ld b,REGIONS_END-make_graphics.code
+ASSERT REGIONS_END-make_graphics.code < $C0
+.copy:
+    ld a,[hl+]
+    ld [de],a
+    inc de
+    dec b
+    jr nz,.copy
+    ld hl,$CC00+REGIONS-make_graphics.code
+    jp make_regions
+.code:
+LOAD "make",WRAM0[$CC00]
+make_regions:
+.region:
+    ld a,[hl+]
+    and a
+    jr z,.done
+    ld [ROM_BANK],a
+    ld a,[hl+]
+    ld c,a
+    ld a,[hl+]
+    ld b,a                       ; BC = from
+    push bc
+    ld a,[hl+]
+    ld c,a
+    ld a,[hl+]
+    ld b,a                       ; BC = size
+    ld a,[hl+]
+    ldh [$FF70],a
+    ld a,[hl+]
+    ld e,a
+    ld a,[hl+]
+    ld d,a
+    ld a,l
+    ld [.entry],a
+    ld a,h
+    ld [.entry+1],a
+    pop hl
+    push de
+    push bc
+.own:
+    ld a,[hl+]
+    ld [de],a
+    inc de
+    dec bc
+    ld a,b
+    or c
+    jr nz,.own
+    pop bc
+    pop de
+    ld a,CHANGES_BANK
+    ld [ROM_BANK],a
+    ld a,[.at]
+    ld l,a
+    ld a,[.at+1]
+    ld h,a
+.change:
+    ld a,[de]
+    xor [hl]
+    ld [de],a
+    inc hl
+    inc de
+    dec bc
+    ld a,b
+    or c
+    jr nz,.change
+    ld a,l
+    ld [.at],a
+    ld a,h
+    ld [.at+1],a
+    ld a,[.entry]
+    ld l,a
+    ld a,[.entry+1]
+    ld h,a
+    jr .region
+.done:
+    ld a,2
+    ldh [$FF70],a
+    ld a,COLOR_BANK
+    ld [ROM_BANK],a
+    ret
+.at:
+    dw $4000
+.entry:
+    dw 0
+ENDL
+REGIONS:                         ; bank, address, size, WRAM bank, address there
+    INCLUDE "regions.inc"
+    db 0
+REGIONS_END:
+
 
 ; The tile queue and the sprite DMA. The tiles go first when VBlank has just started. After that the picture is about to begin,
 ; and they wait for the LCD.
@@ -320,3 +602,4 @@ queue:
     ld a,$C0                     ; the next table starts out in the game's own order
     ldh [DMA_PAGE],a
     ret
+ASSERT @ <= COLOR

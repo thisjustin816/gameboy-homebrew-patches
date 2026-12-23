@@ -1,6 +1,6 @@
 # Bubble Bobble DX
 
-Builds one Game Boy Color ROM holding three games and a menu:
+Builds one Game Boy Color ROM holding a title screen, a menu and three games:
 
 | Menu | Game | Built from |
 |---|---|---|
@@ -10,10 +10,11 @@ Builds one Game Boy Color ROM holding three games and a menu:
 
 Each game runs its own code, not Classic's engine, so each plays as its patched ROM does, but
 Part 2 does not slow down.
-Up and down pick a game, and A or START starts it. To get back to the menu, power cycle.
+START or A leaves the title screen. Up and down pick a game, and A or START starts it. To get back to the menu, power cycle.
 Each game keeps its saved password in its own part of the cartridge's save memory.
 
-Part 1 and Part 2 are in full color, with Classic's colors on their own art.
+Part 1 and Part 2 are in full color, with Classic's colors on their own art. Part 1's characters and items
+are solid and have light parts, where the original's are see-through.
 
 The original Part 2 slows down when a lot is going on, because its logic then needs more than one frame.
 Here it runs at double speed and fits.
@@ -31,13 +32,13 @@ No ROMs are included. Patch each game first, then check it against this table:
 
 ## Build
 
-Needs Python 3 and RGBDS 0.9.0.
+Needs Python 3 with NumPy, and RGBDS 0.9.0.
 
 ```
 python3 build.py classic.gbc bubble1.gb bubble2.gb -o "Bubble Bobble DX.gbc"
 ```
 
-The script refuses any other input. The result is 2 MiB with md5 `71bb2b42b99c4d6407cd1200dc963cb5`,
+The script refuses any other input. The result is 2 MiB with md5 `4e33312d4f8faf8d4846fa2d494e890c`,
 for an ordinary MBC5 cartridge with 32 KiB of battery-backed RAM. It is for the Game Boy Color
 and compatible consoles only: a Game Boy shows a message instead.
 
@@ -53,7 +54,7 @@ make -C SameBoy bootroms
 python3 verify.py SameBoy classic.gbc bubble1.gb bubble2.gb
 ```
 
-It needs NumPy and clang. Name `classic`, `part1`, `columns`, `part2` or `saves` to run one check, and use
+It also needs clang. Name `classic`, `part1`, `columns`, `part2` or `saves` to run one check, and use
 `--rounds 1-20` or `--frames 300` to change how much of it is played.
 
 | Check | Compared |

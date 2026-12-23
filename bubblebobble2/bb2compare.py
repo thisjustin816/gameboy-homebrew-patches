@@ -1,5 +1,6 @@
 """Play two copies of Bubble Bobble Part 2 together and compare them: the patched ROM, and the same game with colors. On a Game Boy,
 the second one has no colors."""
+import bb2color
 from sameboy import DOWN, FRAME, RAM, START, VRAM, buttons
 
 HOOKS = (0x220, 0x21A)              # the VBlank handler, and the end of a frame's logic, which is where a slow frame ends too
@@ -23,7 +24,7 @@ def ram(pair):
     for at in pair.differences(RAM, 0xF80).tolist():
         own, port = (int(machine.memory(RAM)[at]) for machine in pair.machines)
         attribute = at % 4 == 3 and at < 0xA0 or 0x301 <= at < 0x329
-        if at not in FREE and not (attribute and own & 0xF8 == port & 0xF8):      # the low bits are the color palette
+        if at not in FREE and not (attribute and own & 0xF0 == port & 0xF0):      # the low bits are the palette and the video memory bank
             found.append(f"${0xC000 + at:04X}")
     return found
 
@@ -33,6 +34,18 @@ def colored(machine):
     work, video = machine.memory(RAM), machine.memory(VRAM)
     for start, stop, table in ((0x1800, 0x1C00, 0x2100), (0x1C00, 0x1C14, 0x2300), (0x1C20, 0x1C34, 0x2300)):
         if (work[table + video[start:stop].astype(int)] != video[start + 0x2000:stop + 0x2000]).any():
+            return False
+    return True
+
+
+def second_copies(pair, rom):
+    """Mighta's tiles must have their second copy, and the attributes that show it."""
+    art, changed = rom[5 * 0x4000 + bb2color.MIGHTA - 0x4000:], bb2color.mighta_changes(rom)
+    drawn = {art[at:at + 16]: bytes(a ^ b for a, b in zip(art[at:at + 16], changed[at:at + 16])) for at in range(0, len(changed), 16)}
+    video, entry = pair.port.memory(VRAM), bb2color.NUMBER["blue"] | bb2color.COPY
+    for at in range(0x800, 0x1000, 16):
+        copy = drawn.get(video[at:at + 16].tobytes())
+        if copy and (video[0x2000 + at:0x2010 + at].tobytes() != copy or pair.port.memory(RAM)[0x1A80 + at // 32] != entry):
             return False
     return True
 
@@ -64,9 +77,10 @@ def drawn(machine):
     return sorted((y, x, tile, attribute & 0xF0) for y, x, tile, attribute in machine.sprites() if 0 < y < 160 and 0 < x < 168)
 
 
-def play(pair, number, frames, in_color=True):
-    """Play a stage with random buttons. Return how many frames of logic took each copy more than one VBlank. In color the second copy
-    runs at double speed, so it has to be rid of nearly all of them. On a Game Boy it has to slow down where the first one does."""
+def play(pair, number, frames, rom, in_color=True):
+    """Play a stage with random buttons. rom is the first copy's. Return how many frames of logic took each copy more than one VBlank.
+    In color the second copy runs at double speed, so it has to be rid of nearly all of them. On a Game Boy it has to slow down where
+    the first one does."""
     slow, uneven = [0, 0], 0
     for frame, keys in zip(range(frames), buttons(number - 1)):
         before = [machine.hook_hits(0) for machine in pair.machines]
@@ -86,6 +100,8 @@ def play(pair, number, frames, in_color=True):
         raise AssertionError(f"stage {number}: {slow} slow frames, and {uneven} that took a different time")
     if len(pair.differences(VRAM, 0x2000)):
         raise AssertionError(f"stage {number}: video memory differs")
+    if in_color and not second_copies(pair, rom):
+        raise AssertionError(f"stage {number}: a second copy of the graphics is missing")
     if in_color and not colored(pair.port):
         raise AssertionError(f"stage {number}: wrong palettes")
     return slow

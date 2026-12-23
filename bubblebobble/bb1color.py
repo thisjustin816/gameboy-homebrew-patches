@@ -7,21 +7,22 @@ from palettes import BLACK, WHITE, color, tiles
 SCENE = 0xCCF1              # where bb1color.asm keeps the scene
 BLANK = 4                   # the empty tile in a boss's rectangle
 
-# Object palettes. Color 0 is clear. The ones after "pink" share the last hardware palette, one at a time. A boss's
-# follows the game's changes of $FF49, which make it fade in and flash.
+# Object palettes: a third, a main and a dark color for the graphics that bb1art.py makes. Color 0 is clear. The ones after "pink"
+# share the last hardware palette, one at a time. A boss's follows the game's changes of $FF49, which make it fade in and flash.
 OBJECTS = {
-    "bub": ((0, 214, 90), (0, 99, 41), (0, 41, 0)),
-    "blue": ((123, 165, 255), (0, 41, 214), (0, 0, 41)),
-    "orange": ((231, 173, 99), (206, 123, 0), (41, 0, 0)),
-    "pale": ((189, 198, 255), (148, 165, 255), (0, 0, 82)),
-    "yellow": ((222, 222, 99), (198, 198, 0), BLACK),
-    "purple": ((198, 140, 214), (165, 66, 189), (41, 0, 82)),
-    "pink": ((255, 123, 198), (255, 41, 165), (41, 0, 8)),
-    "green": ((99, 222, 148), (0, 206, 82), (0, 41, 0)),
+    "bub": ((255, 231, 140), (0, 165, 82), (0, 41, 0)),
+    "blue": ((0, 41, 214), (123, 165, 255), (0, 0, 41)),
+    "orange": (WHITE, (206, 123, 0), (41, 0, 0)),
+    "pale": (WHITE, (148, 165, 255), (0, 0, 82)),
+    "yellow": (WHITE, (198, 198, 0), BLACK),
+    "purple": (WHITE, (165, 66, 189), (41, 0, 82)),
+    "pink": (WHITE, (255, 41, 165), (41, 0, 8)),
+    "green": (WHITE, (0, 206, 82), (0, 41, 0)),
     "boss 25": ((231, 173, 99), (206, 123, 0), (41, 0, 0)),
     "boss 50": ((189, 198, 255), (148, 165, 255), (0, 0, 82)),
     "boss 75": ((198, 173, 123), (165, 123, 41), (66, 24, 0)),
     "boss 100": ((99, 222, 148), (0, 206, 82), (0, 41, 0)),
+    "clouds": ((255, 123, 198), (255, 41, 165), (41, 0, 8)),
 }
 NUMBER = {name: number for number, name in enumerate(OBJECTS)}
 
@@ -64,12 +65,12 @@ SCENES = (
     ((TEXT, BLOCK, FIRE, CLOTHES, PEOPLE, WOOD, GRASS, PETALS),
      {**BASE, 3: "8E-99", 4: "A4-AF,D2-DE", 6: "B8,B9,D0,D1", 5: "BA-CF", 7: ""}),
 )
-# Sprites the scenes unpack: {palette: tiles}
+# Sprites the scenes unpack: {palette: tiles}, with at most one of the palettes that share the last hardware palette
 SCENE_SPRITES = (
     {"pale": "80-FF"},
-    {"pink": "80-DF", "orange": "E0-FF"},
-    {"pink": "80-DF", "orange": "E0-FF"},
-    {"pink": "80-DF", "orange": "E0-FF"},
+    {"pink": "80-DF", "orange": "E0-FF", "boss 25": "E4-EB"},      # the blossoms
+    {"clouds": "80-87", "pink": "88-DF", "orange": "E0-FF"},
+    {"clouds": "80-87", "pink": "88-DF", "orange": "E0-FF"},
 )
 
 # Sprite graphics: (file offset, bytes, palette, palette when the game picks its second one)
@@ -107,11 +108,18 @@ SPRITES = (
     (0x680F, 0x20, "blue", "pink"), (0x682F, 0x20, "blue", "pink"), (0x684F, 0x20, "orange", "pink"), (0x686F, 0x80, "pale", "pink"),
     (0x68EF, 0x200, "purple", "pink"), (0x730F, 0x40, "yellow", "blue"), (0x734F, 0x20, "blue", "pink"), (0x736F, 0x20, "yellow", "pink"),
     (0x738F, 0x40, "blue", "pink"), (0x73CF, 0x40, "orange", "pink"), (0x740F, 0x40, "blue", "pink"), (0x744F, 0x20, "pink", "bub"),
-    (0x746F, 0x20, "purple", "pink"), (0x5F77, 0x180, "blue", "blue"),
-    # enemies and what they throw
-    (0x1AFD0, 0x180, "blue", "pink"), (0x1B150, 0xC0, "purple", "pink"), (0x1B210, 0x100, "pink", "orange"), (0x1B310, 0x140, "yellow", "pink"), (0x1B450, 0xC0, "pale", "pink"),
-    (0x1B510, 0x60, "orange", "pink"), (0x1B570, 0x1C0, "orange", "pink"), (0x1B730, 0x40, "orange", "pink"), (0x1B770, 0x1C0, "green", "pink"),
-    (0x1B930, 0x40, "orange", "pink"), (0x1B970, 0x1C0, "orange", "pink"), (0x19910, 0x40, "orange", "orange"),
+    (0x746F, 0x20, "purple", "pink"), (0x5F77, 0x100, "blue", "blue"),
+    # enemies and what they throw. Some have separate graphics for when they are angry, or for half of that.
+    (0x1AFD0, 0x80, "blue", "pink"), (0x1B050, 0x40, "pink", "pink"), (0x1B090, 0xC0, "blue", "pink"),
+    (0x1B150, 0xC0, "purple", "pink"),
+    (0x1B210, 0x40, "pink", "orange"), (0x1B250, 0x40, "orange", "orange"), (0x1B290, 0x80, "pink", "orange"),
+    (0x1B310, 0x40, "yellow", "pink"), (0x1B350, 0x40, "pink", "pink"), (0x1B390, 0xC0, "yellow", "pink"),
+    (0x1B450, 0xC0, "pale", "pink"), (0x1B510, 0x60, "orange", "pink"),
+    (0x1B570, 0x80, "orange", "pink"), (0x1B5F0, 0x80, "pink", "pink"), (0x1B670, 0xC0, "orange", "pink"), (0x1B730, 0x40, "orange", "pink"),
+    (0x1B770, 0x80, "green", "pink"), (0x1B7F0, 0x80, "pink", "pink"), (0x1B870, 0xC0, "green", "pink"), (0x1B930, 0x40, "orange", "pink"),
+    (0x1B970, 0x80, "orange", "pink"), (0x1B9F0, 0x80, "pink", "pink"), (0x1BA70, 0xC0, "orange", "pink"), (0x19910, 0x40, "orange", "orange"),
+    # the potions in their rounds, and what they throw
+    (0x198D0, 0x40, "orange", "orange"), (0x1A030, 0xC0, "orange", "orange"), (0x1A570, 0x40, "orange", "orange"), (0x1A990, 0x80, "orange", "orange"), (0x1A950, 0x40, "boss 25", "boss 25"),
     # bosses
     (0x19950, 0x6E0, "boss 100", "boss 100"), (0x1A0F0, 0x480, "boss 50", "boss 50"), (0x1A5B0, 0x3A0, "boss 75", "boss 75"),
     (0x1AA10, 0x5C0, "boss 25", "boss 25"),
@@ -153,13 +161,15 @@ def data():
     lines += [f".set{number}:\n{words([palette])}" for number, palette in enumerate(distinct)]
     lines += ["    ds align[7]", "OBJECT_PALETTES:", words([(WHITE, *palette) for palette in OBJECTS.values()])]
     lines += ["STATUE:", words([STATUE]), "PALETTES:", *(words(palettes) for palettes, _ in SCENES)]
+    shared = [max(0, *(NUMBER[name] - 7 for name in used)) for used in SCENE_SPRITES]
+    lines += ["SCENE_SPECIALS:", "    db 0," + ",".join(map(str, shared)), "ASSERT HIGH(SCENE_SPECIALS) == HIGH(@)"]
     lines += ["SCENE_SPRITES:", *(f"    dw .scene{number}" for number in range(len(SCENE_SPRITES)))]
     for number, used in enumerate(SCENE_SPRITES):
         lines.append(f".scene{number}:")
         for name, ranges in used.items():
             for part in ranges.split(","):
                 run = list(tiles(part))
-                lines.append(f"    db {run[0]},{len(run)},{NUMBER[name]}")
+                lines.append(f"    db {run[0]},{len(run)},{min(NUMBER[name], 7)}")
         lines.append("    db 0,0")
     lines += ["    ds align[8]", "TILES:", table(tile_palettes()), 'SECTION "graphics",ROMX[$7000],BANK[1]', "GRAPHICS:", table(graphics()), ""]
     return "\n".join(lines)

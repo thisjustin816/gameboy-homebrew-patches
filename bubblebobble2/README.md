@@ -11,7 +11,7 @@ color for the Game Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `f2ef3b62b6859cc89bbb8494bb4057b2` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `0e34ed97a609d7cebe183e4380b884e8` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `d988037e8ed4c34a11285ca1bb789da3` |
 
 Apply one of them, not both. They use the same save.
 
@@ -108,7 +108,7 @@ bank). The SRAM is enabled only while `save_stage` and `pf_begin` use it.
 
 On a Game Boy Color, everything is in full color: eight palettes for the
 sprites, and eight for each world's background. The colors are the ones Classic
-Bubble Bobble uses. The art is the original's. On a Game Boy, the game stays in
+Bubble Bobble uses. The art is the original's, apart from Mighta's dark face. On a Game Boy, the game stays in
 its four shades.
 
 **Speed.** The original slows down when a lot is going on, because its logic then

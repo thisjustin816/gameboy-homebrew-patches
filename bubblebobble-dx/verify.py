@@ -16,7 +16,7 @@ import build
 import bb2compare
 import compare
 import part1
-from sameboy import DOWN, LEFT, OAM, RAM, RIGHT, START, VRAM, A, B, CART, Machine, Pair, buttons, compile_core
+from sameboy import DOWN, LEFT, OAM, RAM, RIGHT, START, VRAM, A, B, CART, Machine, Pair, compile_core
 from tools import BANK
 
 SRAM = 0x2000
@@ -25,6 +25,8 @@ SRAM = 0x2000
 def choose(machine, game):
     """Start a game from the collection's menu."""
     machine.hold(0, 400)
+    machine.hold(START, 4)               # the title screen
+    machine.hold(0, 30)
     for _ in range((game - 1) % 3):      # the menu lists Part 1, Part 2 and Classic
         machine.hold(DOWN, 4)
         machine.hold(0, 4)
@@ -58,7 +60,7 @@ def part1_pair(roms, collection, number):
 def play_part1(roms, collection, _, args):
     for number in args.rounds or range(1, 101):
         pair = part1_pair(roms, collection, number)
-        waited = compare.play(pair, number, args.frames)
+        waited = compare.play(pair, number, args.frames, compare.redrawn(roms[1]))
         if pair.save_differs():
             raise AssertionError(f"round {number}: the save differs")
         print(f"part 1, round {number}: {args.frames} frames equal; {waited} bubbles waited a frame", flush=True)
@@ -67,7 +69,7 @@ def play_part1(roms, collection, _, args):
 
 def columns(roms, collection, _, args):
     pair = part1_pair(roms, collection, 4)
-    print(f"columns: every tile drawn, {compare.columns(pair)} full columns that came late in the original", flush=True)
+    print(f"columns: every tile drawn, {compare.columns(pair, compare.redrawn(roms[1]))} full columns that came late in the original", flush=True)
     pair.close()
 
 
@@ -100,7 +102,7 @@ def play_part2(roms, collection, names, args):
     for number in args.rounds or range(1, 81):
         pair = Game(roms[2], collection, 2, (bb2compare.HOOKS, (names["R_0220"], names["R_021A"])), bb2compare.save(number))
         bb2compare.start(pair, number)
-        before, after = bb2compare.play(pair, number, args.frames)
+        before, after = bb2compare.play(pair, number, args.frames, roms[2])
         if pair.save_differs():
             raise AssertionError(f"stage {number}: the save differs")
         print(f"part 2, stage {number}: {args.frames} frames equal; slow frames: {before} before, {after} after", flush=True)

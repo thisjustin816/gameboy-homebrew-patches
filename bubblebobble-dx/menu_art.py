@@ -1,8 +1,10 @@
-"""Build the game menu's graphics from the three games' own title screens.
+"""Build the graphics of the title screen (title_art.py) and the game menu from the three games' own title screens.
 
 menu_map.py says where the art of Classic and Part 1 is, and bb2title.py has the layout and colors of Part 2's logo."""
 import bb2title
+import hicolor
 import menu_map as at
+import title_art
 from bb2title import CREAM, DARK_STEEL, STEEL, decode, encode
 
 TITLES = ("PART 1", "PART 2", "CLASSIC")
@@ -95,6 +97,38 @@ def cover(pixels, colors):
     return sprites
 
 
+def sprite_table(front, sprites):
+    """The sprite memory for [(y, x, tile, attribute)], whose tiles go to `front`."""
+    if len(sprites) > 40 or any(sum(top <= y < top + 16 for top, _, _, _ in sprites) > 10 for y in range(160)):
+        raise ValueError("too many sprites")
+    table = b""
+    for y, x, tile, attribute in sprites:
+        number, attribute = front.place(front.add(tile), attribute)
+        table += bytes((y, x, number, attribute))
+    return table.ljust(160, b"\0")
+
+
+def tint_sprites(pixels, tints):
+    """Sprites for {(x, y): color}, with the palettes in {number: three colors}: (the palettes, [(y, x, tile, palette)])."""
+    return ({slot: [WHITE, *(rgb(*color) for color in tint)] for slot, tint in tints.items()},
+            [(y + 16, x + 8, tile, slot) for slot, tint in tints.items() for x, y, tile in cover(pixels, tint)])
+
+
+def color_table(*palettes):
+    return b"".join(color.to_bytes(2, "little") for palette in palettes for color in palette)
+
+
+def build_title(classic, part1):
+    """The title screen, as (tiles, map with attributes, palettes for each line)."""
+    picture = title_art.picture(classic, part1, middle(logo_pixels(part1, at.PART1_TILES)))
+    cells, palettes = hicolor.build([[tuple(value >> 3 for value in color) for color in row] for row in picture])
+    back, planes = Tiles(16), [bytearray(32 * 18), bytearray(32 * 18)]
+    for cell, (tile, palette) in enumerate(cells):
+        place = cell // 20 * 32 + cell % 20
+        planes[0][place], planes[1][place] = back.place(back.add(tile), palette)
+    return back, planes, color_table(*([red | green << 5 | blue << 10 for red, green, blue in palette] for palette in palettes))
+
+
 def build(classic, part1, part2):
     """Return (tiles, maps, screens): the menu's tile data, its two maps with attributes, and for each game its colors, sprites and scroll."""
     back, front = Tiles(16), Tiles(32)
@@ -151,27 +185,16 @@ def build(classic, part1, part2):
         left = min(s[1] for s in hand)
         line = len(screens)
         sprites = [(HAND_Y + LINE_HEIGHT * line, HAND_X + s[1] - left, tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in hand] + sprites
-        if len(sprites) > 40:
-            raise ValueError("too many sprites")
-        for y in range(160):
-            if sum(top <= y < top + 16 for top, _, _, _ in sprites) > 10:
-                raise ValueError("too many sprites on a line")
-        table = bytearray()
-        for y, x, tile, attribute in sprites:
-            number, attribute = front.place(front.add(tile), attribute)
-            table += bytes((y, x, number, attribute))
-        palettes = []
-        for base, change in ((colors, changes), (sprite_colors, sprite_changes)):
-            palettes += [color for slot in range(8) for color in change.get(slot, base[4 * slot:4 * slot + 4])]
-        screens.append((b"".join(color.to_bytes(2, "little") for color in palettes), bytes(table.ljust(160, b"\0")), scroll))
+        palettes = color_table(*(change.get(slot, base[4 * slot:4 * slot + 4])
+                                 for base, change in ((colors, changes), (sprite_colors, sprite_changes)) for slot in range(8)))
+        screens.append((palettes, sprite_table(front, sprites), scroll))
 
     screen({LOGO_PALETTE: (WHITE, MAGENTA, SKY, NAVY)}, {}, [], 8 * 13 + middle(logo_pixels(part1, at.PART1_TILES)))
     shift = middle([[color != bb2title.WHITE for color in line] for line in picture])
     wanted = sorted(set(missing.values()))
-    tints = {TINT_PALETTE + n // 3: wanted[n:n + 3] for n in range(0, len(wanted), 3)}
-    screen({slot: [rgb(*color) for color in palette] for slot, palette in PART2_PALETTES.items()},
-           {slot: [WHITE, *(rgb(*color) for color in (tint * 3)[:3])] for slot, tint in tints.items()},
-           [(y - shift + 16, x + 8, tile, slot) for slot, tint in tints.items() for x, y, tile in cover(missing, tint)], 8 * 13 + shift)
+    tints, sprites = tint_sprites({(x, y - shift): color for (x, y), color in missing.items()},
+                                  {TINT_PALETTE + n // 3: (wanted[n:n + 3] * 3)[:3] for n in range(0, len(wanted), 3)})
+    screen({slot: [rgb(*color) for color in palette] for slot, palette in PART2_PALETTES.items()}, tints, sprites, 8 * 13 + shift)
     screen({}, {}, [(s[0], s[1], tile_at(classic, s[2]) + tile_at(classic, s[3]), s[4]) for s in at.CLASSIC_SPRITES if s[0] != 128], 0)
     return back, front, maps, screens
 
@@ -192,23 +215,27 @@ def tile_blocks(back, front):
 def assembly(classic, part1, part2):
     """The data as RGBDS source for menu.asm."""
     back, front, maps, screens = build(classic, part1, part2)
+    title_tiles, title_map, title_colors = build_title(classic, part1)
     lines = []
 
     def data(raw):
         lines.extend("    db " + ",".join(f"${value:02X}" for value in raw[i:i + 32]) for i in range(0, len(raw), 32))
 
-    lines.append("menu_blocks:              ; video memory bank, destination, length, data; bank $FF ends the list")
-    for bank, address, raw in tile_blocks(back, front) + [(0, 0x9800, bytes(maps[0])), (1, 0x9800, bytes(maps[1]))]:
-        lines += [f"    db {bank}", f"    dw ${address:04X},{len(raw)}"]
-        data(raw)
-    lines.append("    db $FF")
+    def blocks(label, tiles, planes):
+        lines.append(f"{label}:              ; video memory bank, destination, length, data; bank $FF ends the list")
+        for bank, address, raw in tiles + [(0, 0x9800, bytes(planes[0])), (1, 0x9800, bytes(planes[1]))]:
+            lines.extend((f"    db {bank}", f"    dw ${address:04X},{len(raw)}"))
+            data(raw)
+        lines.append("    db $FF")
+
+    blocks("menu_blocks", tile_blocks(back, front), maps)
     letters = sorted(set("".join(MESSAGE)) - {" "})
     lines.append("message_tiles:")
     data(b"".join(tile_at(classic, at.CLASSIC_ALPHABET + 16 * (ord(letter) - ord("A"))) for letter in letters))
     lines.append("message_map:")
     data(bytes(letters.index(letter) + 1 if letter != " " else 0 for line in MESSAGE for letter in line.center(20).ljust(32)))
     lines.append('SECTION "menu sprites",ROMX[$7B00],BANK[1]')
-    lines.append("menu_sprites:             ; one page a game, so that the sprite copy can start at $xx00")
+    lines.append("menu_sprites:             ; a page for each game, so that the sprite copy can start at $xx00")
     for _, sprites, _ in screens:
         data(sprites.ljust(256, b"\0"))
     lines.append("menu_colors:              ; background, then sprites, 128 bytes a game")
@@ -216,4 +243,8 @@ def assembly(classic, part1, part2):
         data(colors)
     lines.append("menu_scroll:")
     data([scroll for _, _, scroll in screens])
+    lines.append('SECTION "title",ROMX[$4000],BANK[2]')
+    blocks("title_blocks", tile_blocks(title_tiles, Tiles(32)), title_map)
+    lines.append("title_colors:")
+    data(title_colors)
     return "\n".join(lines) + "\n"

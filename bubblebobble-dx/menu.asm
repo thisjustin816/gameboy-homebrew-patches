@@ -1,7 +1,9 @@
-; Three-game cartridge: start-up and the game menu.
+; Three-game cartridge: start-up, the title screen and the game menu.
 ; HRAM $FFD2-$FFD4 holds the running game's VBlank jump; none of the three games uses those bytes.
 DEF VJUMP   EQU $FFD2
 DEF CHOICE  EQU $C000            ; line of the menu: Part 1, Part 2, Classic
+DEF LOADER  EQU $C100            ; the code for the title screen's bank runs from here, since it switches banks
+DEF STACK   EQU $C002            ; the stack while title_frame reads colors with it
 DEF HELD    EQU $C001
 DEF DMA     EQU $FF80            ; sprite copy routine while the menu runs
 
@@ -81,33 +83,42 @@ menu::
     dec b
     jr nz,.dma
 
-    ld hl,menu_blocks
-.block:
-    ld a,[hl+]
-    cp $FF
-    jr z,.drawn
-    ldh [$FF4F],a
-    ld a,[hl+]
-    ld e,a
-    ld a,[hl+]
-    ld d,a
-    ld a,[hl+]
-    ld c,a
-    ld a,[hl+]
-    ld b,a
-.copy:
+    ld hl,load_title
+    ld de,LOADER
+    ld b,load_end-load_title
+.loader:
     ld a,[hl+]
     ld [de],a
     inc de
-    dec bc
+    dec b
+    jr nz,.loader
+    ld hl,title_blocks
+    call LOADER
+    call change_speed        ; title_frame needs double speed
+    ld a,%11000001
+    ldh [$FF40],a
+.title:
+    call frame
+    call LOADER+title_frame-load_title
+    call keys
     ld a,b
-    or c
-    jr nz,.copy
-    jr .block
-.drawn:
-    xor a
-    ldh [$FF4F],a
-    ldh [$FF43],a
+    and $09
+    jr z,.title
+    call lcd_off
+    call change_speed
+    xor a                    ; the switch can leave the sound clock half a step off, which turning the sound off and on puts right
+    ldh [$FF26],a
+    ld a,$80
+    ldh [$FF26],a
+    ldh [$FF11],a            ; as the boot ROM leaves the registers. Classic reads one of them
+    ld a,$F3
+    ldh [$FF12],a
+    ldh [$FF25],a
+    ld a,$77
+    ldh [$FF24],a
+    ld hl,menu_blocks
+    call load_blocks
+    ld [CHOICE],a
     ld a,96                  ; the box is the window
     ldh [$FF4A],a
     ld a,7
@@ -204,13 +215,7 @@ ENDR
     jr z,.classic
 ; Double speed for the two Game Boy games: it pays for the colors and the sprite ordering, and Part 2's logic fits in one frame.
 ; Both games take their pace from VBlank.
-    xor a
-    ldh [$FFFF],a
-    ld a,$30
-    ldh [$FF00],a
-    ld a,1
-    ldh [$FF4D],a
-    stop
+    call change_speed
     dec b
     jr z,.first
     ld a,LOW(BB2_VBLANK)
@@ -238,6 +243,93 @@ ENDR
     ld a,1
     ld hl,$0150
     jp start_game
+
+load_title:                  ; load_blocks for the title screen's bank. It can run from any address
+    ld a,TITLEBANK
+    ld [$2000],a
+    call LOADER+load_blocks-load_title
+    ld a,MENUBANK
+    ld [$2000],a
+    ret
+; Show the title screen's colors during a frame, from the start of VBlank (hicolor.py). At double speed, a line leaves 142 cycles
+; between two times that the LCD reads the palettes, and four of them take 112. They have to stay in step with the lines, so
+; interrupts stay off, and halt waits for each HBlank.
+title_frame:
+    ld a,TITLEBANK
+    ld [$2000],a
+    ld [STACK],sp
+    ld sp,title_colors
+    ld hl,$FF69
+    ld a,$80                 ; all eight palettes for the first line
+    ldh [$FF68],a
+    ld b,32
+.first:
+    pop de
+    ld [hl],e
+    ld [hl],d
+    dec b
+    jr nz,.first
+    ld a,$80|32              ; from here on, the address goes round: 4-7, 0-3, and so on
+    ldh [$FF68],a
+    ld a,%00001000           ; HBlank
+    ldh [$FF41],a
+    ld a,%00000010
+    ldh [$FFFF],a
+    ld b,143
+    xor a
+    ldh [$FF0F],a
+.line:
+    halt
+    nop
+    ldh [$FF0F],a
+REPT 16
+    pop de
+    ld [hl],e
+    ld [hl],d
+ENDR
+    dec b
+    jr nz,.line
+    ldh [$FFFF],a
+    ldh [$FF41],a
+    ldh [$FF0F],a
+    ld a,[STACK]
+    ld l,a
+    ld a,[STACK+1]
+    ld h,a
+    ld sp,hl
+    ld a,MENUBANK
+    ld [$2000],a
+    ret
+; Copy blocks to video memory: see menu_blocks. Returns A = 0
+load_blocks:
+    ld a,[hl+]
+    cp $FF
+    jr z,.done
+    ldh [$FF4F],a
+    ld a,[hl+]
+    ld e,a
+    ld a,[hl+]
+    ld d,a
+    ld a,[hl+]
+    ld c,a
+    ld a,[hl+]
+    ld b,a
+.copy:
+    ld a,[hl+]
+    ld [de],a
+    inc de
+    dec bc
+    ld a,b
+    or c
+    jr nz,.copy
+    jr load_blocks
+.done:
+    xor a
+    ldh [$FF4F],a
+    ldh [$FF43],a
+    ret
+load_end:
+ASSERT load_end-load_title<256
 
 ; Show the chosen game's logo, colors and hand. All of it fits in one VBlank.
 show_soon:
@@ -297,6 +389,16 @@ dma_code:
     jr nz,.wait
     ret
 dma_end:
+
+change_speed:                ; from normal to double speed, or back
+    xor a
+    ldh [$FFFF],a
+    ld a,$30
+    ldh [$FF00],a
+    ld a,1
+    ldh [$FF4D],a
+    stop
+    ret
 
 lcd_off:
     ldh a,[$FF40]

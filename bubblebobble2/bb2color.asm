@@ -78,7 +78,7 @@ ENDR
     ld c,a
     jr c,.odd
     ld a,[hl]
-    and 7
+    and $0F                      ; bit 3 is the video memory bank
     push hl
     ld h,HIGH(OBJECTS)
     ld l,c
@@ -90,6 +90,8 @@ ENDR
     dec b
     jr nz,.object
     ld a,[JOB]
+    cp 5
+    jr z,.mighta
     cp 7
     ret nz
     ld a,[JOB+3]
@@ -125,6 +127,24 @@ ENDR
     dec b
     jr nz,.place
     ret
+.mighta:                         ; a second copy, if the source is in its graphics
+    ld a,[JOB+4]
+    sub LOW(MIGHTA)
+    ld e,a
+    ld a,[JOB+5]
+    sbc HIGH(MIGHTA)
+    ld d,a
+    ret c
+    ld hl,MIGHTA_CHANGES
+    add hl,de
+    ld d,h
+    ld e,l
+    ld a,e
+    sub LOW(MIGHTA_END)
+    ld a,d
+    sbc HIGH(MIGHTA_END)
+    ret nc
+    jr second_copy
 .background:
     ld a,2
     ldh [SVBK_],a
@@ -154,7 +174,11 @@ ENDR
     ld a,c
     swap a
     and $0F
-    jr z,.any_set                ; these graphics go with any set
+    jr nz,.set
+    inc a                        ; these graphics go with any set
+    ldh [SVBK_],a
+    ret
+.set:
     dec a
     ld c,a
     ld b,0
@@ -172,11 +196,13 @@ ENDR
     ld a,[JOB+5]
     cp $48
     ret nc
-; The title's logo: a second copy of the tiles in video memory bank 1, with some bits changed (bb2title.py)
+; The title's logo: bb2title.py
     add HIGH(TITLE_CHANGES-$4000)
     ld d,a
     ld a,[JOB+4]
     ld e,a
+; A second copy of the job's tiles in video memory bank 1, with the bits at DE changed
+second_copy:
     ld a,[JOB+1]
     ld b,a                       ; bytes
     ld a,[JOB+2]
@@ -199,10 +225,6 @@ ENDR
     ldh [VBK_],a
     dec b
     jr nz,.copy
-    ret
-.any_set:
-    inc a
-    ldh [SVBK_],a
     ret
 
 ; DE = a list of map writes: address (high, low), count - 1 and kind in bits 6 and 7, tiles; a zero ends it

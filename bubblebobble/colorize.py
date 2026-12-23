@@ -8,13 +8,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "common")]
 
+import bb1art                                                   # noqa: E402
 import bb1color                                                 # noqa: E402
 from rgbds import assemble                                      # noqa: E402
 
 BANK = 0x4000
 COLOR_BANK, GRAY_BANK = 8, 9        # GRAY_BANK must be the next one
+CHANGES_BANK = 10                   # what bb1art.py changes in the graphics
 SIZE = 16 * BANK
-CODE = 0x4100                       # bb1color.asm, after the entry in bb1colorhome.asm
+CODE = 0x4300                       # bb1color.asm, after the entry in bb1colorhome.asm
 CGB_FLAG, ROM_SIZE = 0x143, 0x148
 
 # (address, original bytes, instruction, label) in bank 0. NOPs fill the rest.
@@ -48,6 +50,23 @@ def part(image, start, end):
     return image[start:end].ljust(end - start, b"\xff")
 
 
+def changes(rom):
+    """The table of the places in the ROM with redrawn graphics, and the difference to those, one place after the other."""
+    drawn = bb1art.redraw(rom, bb1color.SPRITES)
+    difference = bytes(a ^ b for a, b in zip(rom, drawn))
+    table, data, where, left = [], b"", 3 * 0x1000, 0
+    for start, end in bb1art.REGIONS:
+        if end - start > left:
+            where, left = (where + left + 0xFFF) & ~0xFFF, 0x1000
+        table.append(f"    db {start // BANK}\n    dw ${start % BANK + BANK:04X},${end - start:04X}\n"
+                     f"    db {where >> 12}\n    dw ${0xD000 + (where & 0xFFF):04X}")
+        data += difference[start:end]
+        where, left = where + end - start, left - (end - start)
+    if where > 8 * 0x1000 or data.count(0) - len(data) != difference.count(0) - len(difference):
+        raise SystemExit("redrawn graphics are outside of the places listed for them")
+    return "\n".join(table) + "\n", data
+
+
 def colorize(rom, draw_tiles):
     """Return the 256 KB ROM. draw_tiles is the address of bb1tiles.asm in it."""
     out = bytearray(rom.ljust(SIZE, b"\xff"))
@@ -57,12 +76,16 @@ def colorize(rom, draw_tiles):
         source = (HERE / "bb1color.asm").read_text()
         color, names = assemble(work, "color", source, defines={"ADDRESS": CODE})
         gray, _ = assemble(work, "gray", source, defines={"ADDRESS": BANK, "GRAY": 1, "BLANK": bb1color.BLANK})
+        regions, difference = changes(rom)
+        (work / "regions.inc").write_text(regions)
         home, home_names = assemble(work, "home", (HERE / "bb1colorhome.asm").read_text(), defines={
-            "COLOR_BANK": COLOR_BANK, "GRAY_BANK": GRAY_BANK, "DRAW_TILES": draw_tiles, "COLOR": names["color"],
+            "COLOR_BANK": COLOR_BANK, "CHANGES_BANK": CHANGES_BANK, "GRAY_BANK": GRAY_BANK, "DRAW_TILES": draw_tiles, "COLOR": names["color"],
             "COLOR_TILES": names["color_tiles"], "COLOR_MAP": names["color_map"], "COLOR_ORDER": names["order"]})
     entry = part(home, COLOR_BANK * BANK, COLOR_BANK * BANK + CODE - BANK)
     out[COLOR_BANK * BANK:GRAY_BANK * BANK] = entry + part(color, BANK + CODE - BANK, 2 * BANK)
     out[GRAY_BANK * BANK:(GRAY_BANK + 1) * BANK] = part(gray, BANK, 2 * BANK)
+
+    out[CHANGES_BANK * BANK:CHANGES_BANK * BANK + len(difference)] = difference
 
     for start, end in (*UNUSED, BUILDERS):
         if (start, end) != BUILDERS and set(rom[start:end]) - {0xFF, 0xC9}:

@@ -37,7 +37,7 @@ def main():
             machines = [Machine(path.read_bytes(), bb2compare.save(number), color=not args.gray) for path in (args.plain, args.color)]
             pair = Pair(*machines, [bb2compare.HOOKS] * 2)
             bb2compare.start(pair, number)
-            before, after = bb2compare.play(pair, number, args.frames, not args.gray)
+            before, after = bb2compare.play(pair, number, args.frames, args.plain.read_bytes(), not args.gray)
             if len(pair.differences(CART)):
                 raise AssertionError(f"stage {number}: the save differs")
             print(f"stage {number}: {args.frames} frames equal; slow frames: {before} before, {after} after", flush=True)

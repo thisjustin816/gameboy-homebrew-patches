@@ -34,14 +34,15 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         compile_core(args.sameboy, Path(folder))
+        tiles = None if args.gray else compare.redrawn(args.plain.read_bytes())
         for number in [4] if args.columns else args.rounds:
             machines = [Machine(path.read_bytes(), compare.save(number), color=not args.gray) for path in (args.plain, args.color)]
-            pair = Pair(*machines, [compare.HOOKS] * 2)
+            pair = Pair(*machines, (compare.HOOKS, compare.COLOR_HOOKS))
             compare.start(pair, number)
             if args.columns:
-                print(f"every tile drawn, {compare.columns(pair)} full columns that came late in the plain patch")
+                print(f"every tile drawn, {compare.columns(pair, tiles)} full columns that came late in the plain patch")
             else:
-                waited = compare.play(pair, number, args.frames, not args.gray)
+                waited = compare.play(pair, number, args.frames, tiles)
                 print(f"round {number}: {args.frames} frames equal; {waited} bubbles waited a frame", flush=True)
             if len(pair.differences(CART)):
                 raise AssertionError(f"round {number}: the save differs")

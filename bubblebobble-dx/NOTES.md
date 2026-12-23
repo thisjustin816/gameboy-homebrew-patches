@@ -18,6 +18,7 @@ leaves $1665-$3DFF of it unused, and the start-up code at $0068-$00FF.
 | $6A | The menu |
 | $6B | Part 2's colors |
 | $6C | Part 1's colors, sprite table and sprite ordering |
+| $6D | The title screen's graphics and colors |
 
 | SRAM bank | Holds the saved password of |
 |---|---|
@@ -67,6 +68,10 @@ the playfield lookup at $2398 and the coordinate loops at 1:$40FE.
 [`bb1color.asm`](../bubblebobble/bb1color.asm) applies them. A sprite's palette goes with its graphics' place in the ROM, and is noted when the game copies them. A background
 tile's palette goes with its number. The EXTEND, spirit and ending scenes have tables of their own.
 
+The original's sprites have two shades besides black at most, and holes for eyes and bellies.
+[`bb1art.py`](../bubblebobble/bb1art.py) says which color each shade and each hole becomes, and makes a solid
+copy of the sprites from the ROM's own. Angry enemies have separate graphics.
+
 Attributes for both background maps are written before the screen goes on, and after each tile queue
 in VBlank.
 
@@ -99,6 +104,9 @@ each of those writes. After a graphics copy it notes the new tiles' palettes. Af
 gives the same places those palettes. The sprite table builder looks up a palette for each sprite.
 The second object palette marks only a boss that was hit, and gives it a palette of its own.
 
+Mighta is a white ghost in the original. Its tiles have a second copy in video memory bank 1, with
+Classic's colors: a blue hood and a dark face with white eyes.
+
 This takes time, so a few cases are cut short: up to 32 tiles are written without waiting for the LCD
 when VBlank has just begun, and animated blocks that stay in place are not colored again.
 
@@ -111,11 +119,20 @@ palette of the last stage's blank tile. The letters' copy gives them the text's 
 
 `verify.py` ignores the palette bits in Part 2's sprite attributes.
 
-## The menu
+## The title screen and the menu
 
 `menu.asm` and `menu_art.py`. The logos, backgrounds and font are read from the three ROMs when the
 collection is built. `menu_map.py` holds their addresses and colors, and no game data. Part 2's logo is in
 [`bb2title.py`](../bubblebobble2/bb2title.py), which its title screen uses too.
+
+`title_art.py` puts the title screen together from Part 1's logo and the green dragon on Classic's title
+screen. The blue dragon is its mirror image with other colors. The script draws the rays, DX and its bubble,
+and shades everything.
+
+That takes more colors than eight palettes have, so `title_frame` in `menu.asm` writes four palettes after each
+line, at double speed. Each palette keeps its colors for two lines. [`hicolor.py`](hicolor.py) chooses the palette of each
+tile and the colors for every line. The graphics and colors are in a bank of their own, and the code that uses them
+runs from work memory. The menu runs at normal speed again.
 
 ## Measurements
 

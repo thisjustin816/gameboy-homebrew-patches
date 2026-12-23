@@ -22,14 +22,14 @@ from tools import BANK                                # noqa: E402
 
 CLASSIC_MD5 = "2c4c0b9cc0c106051fb195e4ed3365d9"
 SIZE = 0x200000
-MENU_BANK = 0x6A
+MENU_BANK, TITLE_BANK = 0x6A, 0x6D
 OFF_TITLE, OFF_COLOR, OFF_ROM_SIZE, OFF_RAM_SIZE = 0x134, 0x143, 0x148, 0x149
 TITLE = b"BUBBOBDX"
 
 
 def combine(classic, bubble1, bubble2, work):
     """Return the 2 MiB image and Part 2's symbols. Classic is in banks $00-$3F, Part 1 in $40-$47, $58 and $6C,
-    Part 2 in $60-$69 and $6B, the menu in $6A."""
+    Part 2 in $60-$69 and $6B, the menu in $6A and $6D."""
     rom = bytearray(classic.ljust(SIZE, b"\xff"))
     if set(rom[:0x40]) | set(rom[0x68:0x100]) | set(rom[part1.HOST_ORG:part2.LIMIT]) != {0}:
         raise ValueError("Classic uses space this needs")
@@ -49,12 +49,13 @@ def combine(classic, bubble1, bubble2, work):
         rom[bank * BANK:(bank + 1) * BANK] = image
 
     (work / "menu_data.inc").write_text(menu_art.assembly(classic, bubble1, bubble2))
-    entries = {"MENUBANK": MENU_BANK, "BB1_ENTRY": names1["host_launcher"], "BB1_VBLANK": part1.VBLANK,
+    entries = {"MENUBANK": MENU_BANK, "TITLEBANK": TITLE_BANK, "BB1_ENTRY": names1["host_launcher"], "BB1_VBLANK": part1.VBLANK,
                "BB2_ENTRY": names2["R_0150"], "BB2_VBLANK": names2["R_0220"]}
     menu, names = assemble(work, "menu", (HERE / "menu.asm").read_text(), defines=entries)
     for start, end in ((0x40, 0x43), (0x68, names["boot_end"]), (0x100, 0x104)):
         rom[start:end] = menu[start:end]
-    rom[MENU_BANK * BANK:(MENU_BANK + 1) * BANK] = menu[BANK:2 * BANK].ljust(BANK, b"\xff")
+    for number, bank in enumerate((MENU_BANK, TITLE_BANK), 1):
+        rom[bank * BANK:(bank + 1) * BANK] = menu[number * BANK:(number + 1) * BANK].ljust(BANK, b"\xff")
 
     rom[OFF_TITLE:OFF_TITLE + len(TITLE)] = TITLE
     rom[OFF_COLOR] = 0xC0                               # Game Boy Color only

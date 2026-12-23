@@ -5,6 +5,7 @@ runs at $4000 and a small host in the free part of $0000-$3FFF switches banks fo
 
 from collections import deque
 
+import bb1art
 import bb1color
 from rgbds import assemble
 from tools import BANK, HERE, LENGTH
@@ -1965,5 +1966,11 @@ def build(classic, bb1, work):
             shadow[rel + 1] = w & 255
             shadow[rel + 2] = w >> 8
     out[shadow_phys : shadow_phys + dual_len] = shadow
+
+    drawn = bb1art.redraw(bb1, bb1color.SPRITES)
+    for at in range(len(bb1)):
+        if drawn[at] != bb1[at]:
+            assert out[BASE * BANK + at] == bb1[at], hex(at)
+            out[BASE * BANK + at] = drawn[at]
 
     return bytes(out), sym

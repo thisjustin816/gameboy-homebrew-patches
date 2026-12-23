@@ -9,10 +9,10 @@ from palettes import BLACK, WHITE, color, tiles
 # Object palettes. Color 0 is clear. A boss that is hit flashes in FLASH.
 OBJECTS = {
     "bub": ((255, 231, 140), (0, 165, 82), (0, 41, 0)),
-    "bubble": (WHITE, (107, 148, 255), (0, 41, 165)),
+    "blue": (WHITE, (123, 156, 255), (0, 16, 123)),           # bubbles, and enemies that are a little paler in Classic
     "robot": ((123, 165, 255), (0, 41, 214), (0, 0, 41)),
     "orange": (WHITE, (206, 123, 0), (41, 0, 0)),
-    "hood": (WHITE, (148, 165, 255), (0, 0, 82)),
+    "yellow": (WHITE, (198, 198, 0), BLACK),
     "purple": (WHITE, (165, 66, 189), (41, 0, 82)),
     "green": (WHITE, (0, 206, 82), (0, 41, 0)),
     "pink": (WHITE, (255, 41, 165), (41, 0, 8)),
@@ -85,32 +85,37 @@ STATUS = {7: "60-6D,70-79", 6: "6E", 5: "6F,7A-7F"}        # built in memory, fo
 # theirs is a palette that starts with white in all sets.
 BLANK = {"forest": 1, "castle": 4, "cave": 4, "dungeon": 4, "title": 7, "bonus": 7, "maker": 7, "story": 7}
 
+# Mighta is drawn as a white ghost. For Classic's colors, its tiles have a second copy in video memory bank 1.
+MIGHTA, MIGHTA_TILES = 0x56A0, 0x14
+FIRST_POSE = 4                      # tiles; what it throws comes before
+FACE = 12                           # lines from the top of a pose with the glasses, which become a dark face with white eyes
+
 # Sprite graphics: bank, address, tiles, palette or {16x16 block: palette, None: the others}
 SPRITES = (
-    (5, 0x4A40, 0x72, {None: "bub", **dict.fromkeys((12, 14, 15, 16, 17, 18), "bubble")}),
+    (5, 0x4A40, 0x72, {None: "bub", **dict.fromkeys((12, 14, 15, 16, 17, 18), "blue")}),
     (7, 0x7DFB, 0x08, "purple"),
     (5, 0x5160, 0x10, "robot"), (5, 0x5260, 0x10, "pink"), (5, 0x5360, 0x10, "orange"), (5, 0x5460, 0x10, "purple"),
-    (5, 0x5560, 0x14, "orange"), (5, 0x56A0, 0x14, "green"), (5, 0x57E0, 0x28, "orange"), (5, 0x5A60, 0x2C, "green"),
-    (5, 0x5D20, 0x24, "orange"), (5, 0x5F60, 0x24, "purple"), (5, 0x61A0, 0x28, "hood"), (5, 0x6420, 0x1C, "orange"),
-    (5, 0x65E0, 0x20, "purple"), (5, 0x67E0, 0x24, "green"), (5, 0x6A20, 0x30, "hood"), (5, 0x6D20, 0x38, "robot"),
+    (5, 0x5560, 0x14, "yellow"), (5, MIGHTA, MIGHTA_TILES, "blue"), (5, 0x57E0, 0x28, "orange"), (5, 0x5A60, 0x2C, "green"),
+    (5, 0x5D20, 0x24, "orange"), (5, 0x5F60, 0x24, "purple"), (5, 0x61A0, 0x28, "blue"), (5, 0x6420, 0x1C, "orange"),
+    (5, 0x65E0, 0x20, "purple"), (5, 0x67E0, 0x24, "green"), (5, 0x6A20, 0x30, "blue"), (5, 0x6D20, 0x38, "robot"),
     (5, 0x70A0, 0x34, "green"), (5, 0x73E0, 0x38, "orange"), (4, 0x4E90, 0x34, "robot"), (4, 0x51D0, 0x30, "orange"),
-    (4, 0x54D0, 0x34, "green"), (4, 0x5810, 0x40, "purple"), (4, 0x5C10, 0x70, "hood"),
+    (4, 0x54D0, 0x34, "green"), (4, 0x5810, 0x40, "purple"), (4, 0x5C10, 0x70, "blue"),
     # food, 16x16 each
     (4, 0x6310, 0x08, "orange"), (4, 0x6390, 0x04, "green"), (4, 0x63D0, 0x04, "pink"), (4, 0x6410, 0x08, "orange"),
-    (4, 0x6490, 0x04, "hood"), (4, 0x64D0, 0x04, "orange"), (4, 0x6510, 0x04, "green"), (4, 0x6550, 0x08, "orange"),
+    (4, 0x6490, 0x04, "blue"), (4, 0x64D0, 0x04, "orange"), (4, 0x6510, 0x04, "green"), (4, 0x6550, 0x08, "orange"),
     (4, 0x65D0, 0x08, "pink"), (4, 0x6650, 0x04, "green"), (4, 0x6690, 0x04, "orange"),
     # big food
-    (4, 0x66D0, 0x40, "orange"), (4, 0x6A50, 0x14, "green"), (4, 0x6B90, 0x18, "orange"), (4, 0x6D10, 0x0C, "hood"),
+    (4, 0x66D0, 0x40, "orange"), (4, 0x6A50, 0x14, "green"), (4, 0x6B90, 0x18, "orange"), (4, 0x6D10, 0x0C, "blue"),
     # items and treasure
-    (4, 0x6DD0, 0x2E, {None: "orange", 0: "pink", 1: "hood", 3: "pink", 4: "purple", 5: "bub", 6: "green"}),
+    (4, 0x6DD0, 0x2E, {None: "orange", 0: "pink", 1: "blue", 3: "pink", 4: "purple", 5: "bub", 6: "green"}),
     # special bubbles and what comes out of them, then a potion
-    (4, 0x70B0, 0x0C, {0: "bubble", 1: "orange", 2: "pink"}), (4, 0x7170, 0x0C, {0: "bubble", 1: "hood", 2: "green"}),
-    (4, 0x7230, 0x0C, {0: "bubble", 1: "robot", 2: "hood"}), (4, 0x72F0, 0x0C, {0: "bubble", 1: "orange", 2: "purple"}),
-    (4, 0x73B0, 0x08, {0: "bubble", 1: "orange"}), (4, 0x7430, 0x06, {0: "bubble", 1: "pink"}), (4, 0x7490, 0x24, "bub"),
+    (4, 0x70B0, 0x0C, {0: "blue", 1: "orange", 2: "pink"}), (4, 0x7170, 0x0C, {0: "blue", 1: "blue", 2: "green"}),
+    (4, 0x7230, 0x0C, {0: "blue", 1: "robot", 2: "blue"}), (4, 0x72F0, 0x0C, {0: "blue", 1: "orange", 2: "purple"}),
+    (4, 0x73B0, 0x08, {0: "blue", 1: "orange"}), (4, 0x7430, 0x06, {0: "blue", 1: "pink"}), (4, 0x7490, 0x24, "bub"),
     # the letters of EXTEND share halves
     (4, 0x76D0, 0x04, "pink"), (4, 0x7710, 0x0A, "orange"),
-    (5, 0x7760, 0x04, "orange"), (5, 0x77A0, 0x08, "bubble"),
-    (5, 0x7820, 0x28, {None: "orange", 2: "hood", 3: "hood", 6: "robot", 7: "pink", 9: "green"}),
+    (5, 0x7760, 0x04, "orange"), (5, 0x77A0, 0x08, "blue"),
+    (5, 0x7820, 0x28, {None: "orange", 2: "blue", 3: "blue", 6: "robot", 7: "pink", 9: "green"}),
 )
 BANK_TILES = 0x400
 COPY = 8                            # in an entry: the tile is in video memory bank 1
@@ -126,7 +131,7 @@ def tables(rom):
         start = (bank - 4) * BANK_TILES + (address - 0x4000 >> 4)
         for tile in range(count):
             name = palettes if isinstance(palettes, str) else palettes.get(tile // 4, palettes.get(None))
-            entries[start + tile] = NUMBER[name]
+            entries[start + tile] = NUMBER[name] | (COPY if (bank, address) == (5, MIGHTA) else 0)
     for bank, address, first, name, palettes in BACKGROUNDS:
         start = (bank - 4) * BANK_TILES + (address - 0x4000 >> 4)
         for palette, ranges in palettes.items():
@@ -138,6 +143,33 @@ def tables(rom):
         for tile in tiles(ranges):
             memory[tile - 0x60] = palette
     return bytes(entries), bytes(memory)
+
+
+def mighta_changes(rom):
+    """For each byte of Mighta's tiles, the bits that differ in the second copy."""
+    start = 5 * 0x4000 + MIGHTA - 0x4000
+    art = rom[start:start + 16 * MIGHTA_TILES]
+    changed = bytearray(len(art))
+    for pose in range(FIRST_POSE, MIGHTA_TILES, 4):
+        parts = [bb2title.decode(art[16 * tile:16 * tile + 16]) for tile in range(pose, pose + 4)]
+        shades = [left + right for left, right in zip(parts[0] + parts[1], parts[2] + parts[3])]
+        clear = {(x, y) for y in range(16) for x in range(16) if not shades[y][x]}
+        outside = [cell for cell in clear if cell[0] in (0, 15) or cell[1] in (0, 15)]
+        reached = set(outside)
+        while outside:
+            x, y = outside.pop()
+            for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if cell in clear and cell not in reached:
+                    reached.add(cell)
+                    outside.append(cell)
+        upside_down = pose == MIGHTA_TILES - 4
+        drawn = [[0 if (x, y) in reached else (1, 2, 3 if y < FACE or upside_down else 1, 3)[shades[y][x]] for x in range(16)] for y in range(16)]
+        for tile in range(4):
+            left, top = 8 * (tile // 2), 8 * (tile % 2)
+            new = bb2title.encode([row[left:left + 8] for row in drawn[top:top + 8]])
+            at = 16 * (pose + tile)
+            changed[at:at + 16] = bytes(a ^ b for a, b in zip(art[at:at + 16], new))
+    return bytes(changed)
 
 
 def data(rom):
@@ -154,4 +186,5 @@ def data(rom):
         "PALETTES:", *(words([*(*palettes, HEART, BUBBLE)[:7], LIFE if name in STAGES else TEXT]) for name, palettes in SETS.items()),
         "OBJECT_PALETTES:", words([(WHITE, *palette) for palette in OBJECTS.values()]),
         table("BLANKS", [BLANK[name] for name in SETS]), table("ROM_TILES", entries), table("RAM_TILES", memory),
+        f"DEF MIGHTA EQU ${MIGHTA:04X}", table("MIGHTA_CHANGES", mighta_changes(rom)), "MIGHTA_END:",
         "    ds align[8]", table("TITLE_CHANGES", bb2title.changes(rom)), ""])

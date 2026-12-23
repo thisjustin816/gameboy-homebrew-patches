@@ -105,6 +105,7 @@ CLASSIC_SPRITES = (
     (128, 49, 0xec24c, -1, 2),
 )
 CLASSIC_ALPHABET = 0x196F4      # A to Z
+PART1_ALPHABET = 0x6B6F
 CLASSIC_FONT = {
     "1": 0x19604,
     "2": 0x19614,

@@ -22,7 +22,7 @@ DEF ROWS      EQU $D800          ; attributes for one map, on their way to video
 DEF DRAWN     EQU $CCF0          ; where the sprites at $C000 end
 DEF NEXT      EQU $CCF2          ; the scene for the next time the screen goes on
 DEF COLORED   EQU $CCF3          ; the round the block colors are for
-DEF SPECIAL   EQU $CCF4          ; what is in object palette 7: 0 the green enemy, or the number of a boss
+DEF SPECIAL   EQU $CCF4          ; what is in object palette 7: 0 the green enemy, or a boss or scene sprites, by their place after it
 DEF BGP       EQU $CCF5          ; the last $FF47-$FF49
 DEF OBP0      EQU $CCF6
 DEF OBP1      EQU $CCF7
@@ -251,7 +251,11 @@ screen_on:
     ld a,$FF                     ; reload the palettes
     ld [COLORED],a
 .same_scene:
-    xor a                        ; a boss comes after its round's screen
+    ld a,[SCENE]                 ; 0 in a round, and its boss comes later
+    add LOW(SCENE_SPECIALS)
+    ld l,a
+    ld h,HIGH(SCENE_SPECIALS)
+    ld a,[hl]
     ld [SPECIAL],a
     call special_palette
     ld a,[SCENE]
@@ -357,12 +361,24 @@ color_registers:
     ld b,a
     ld a,[SPECIAL]
     and a
-    jr nz,special_palette
+    jr z,.pink
+    ld a,[SCENE]
+    and a
+    jr z,special_palette
+    push bc                      ; a scene shows both
+    call special_palette
+    pop bc
+.pink:
     ld c,$6A                     ; the password screen's marker blinks
     ld a,$80+48
     ldh [c],a
     inc c
     ld d,1
+    ld a,b
+    cp $D8                       ; swaps two shades in the rounds. bb1art.py does that in the graphics.
+    jr nz,.marker
+    ld b,$E4
+.marker:
     ld hl,OBJECT_PALETTES+48
     jp shaded
 special_palette:
@@ -434,6 +450,9 @@ ENDR
     ld d,4
     call shaded
     push hl
+    ld a,[SCENE]
+    and a
+    jr nz,.last
     ld a,[SPECIAL]
     and a
     jr z,.last
