@@ -28,6 +28,7 @@ instead of an IPS file.
 | Disney Afternoon Collection | [`disney-afternoon/`](disney-afternoon/) | Puts DuckTales, DuckTales 2, TaleSpin and Darkwing Duck on one cart, with a splash and a game menu drawn from the PC Disney Afternoon Collection's art. Each game runs exactly as on its own cart. |
 | Bubble Bobble DX | [Its own repository](https://github.com/thisjustin816/bubblebobbledx) | Puts Classic Bubble Bobble, Bubble Bobble and Part 2, each with its patch above, on one MBC5 cartridge with a title screen and a color menu. Each game runs its own code and keeps its own saved password. Part 1 and Part 2 are in full color, and Part 2 does not slow down. |
 | The Chessmaster | [`chessmaster/`](chessmaster/) | Fixes two bugs that crash or freeze the game while the computer thinks, mostly on long searches such as the Infinite level: a thinking clock that adds one to a byte of the search's data instead of the clock, and a root move list left out of order after a re-search, which sends the search into a line it can't play. Also makes the threefold repetition draw follow FIDE's rule: the stock game compared only where the pieces stand, so it ended games in positions that had not repeated. |
+| Picross 2 | [`picross2/`](picross2/) | Fixes the English text of Zed's translation: typos, messages and picture captions that don't match the Japanese, a message missing its first letter, and Quick Picross phrases that appeared twice. |
 
 ## Experimental development
 
