@@ -1,8 +1,9 @@
-# Bubble Bobble Part 2: tearing fix and saved password
+# Bubble Bobble Part 2: tearing fix, saved password and color
 
 A patch for Bubble Bobble Part 2 (Game Boy) that stops the screen from tearing
 while the camera scrolls, and remembers the last stage started, offering its
-password on the PASSWORD screen.
+password on the PASSWORD screen. A second patch does the same and adds full
+color for the Game Boy Color.
 
 - Game: Bubble Bobble Part 2 (USA, Europe), 128 KB, MBC1
 - Stock md5: `8bbb9ba0d72548706e4e5eba1b3a9fe1`
@@ -10,6 +11,9 @@ password on the PASSWORD screen.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `f2ef3b62b6859cc89bbb8494bb4057b2` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `d988037e8ed4c34a11285ca1bb789da3` |
+
+Apply one of them, not both. They use the same save.
 
 ## Versions
 
@@ -100,6 +104,29 @@ the junk bytes of the RST `$18` to `$30` vectors, and after the tearing fix's
 code, switch to bank 8 the way the game does (`$CE73` always names the mapped
 bank). The SRAM is enabled only while `save_stage` and `pf_begin` use it.
 
+## Color
+
+On a Game Boy Color, everything is in full color: eight palettes for the
+sprites, and eight for each world's background. The colors are the ones Classic
+Bubble Bobble uses. The art is the original's, apart from Mighta's dark face. On a Game Boy, the game stays in
+its four shades.
+
+**Speed.** The original slows down when a lot is going on, because its logic then
+needs more than one frame. The color patch runs the processor at double speed,
+so the logic fits in one frame and the colors take no time from the game. The
+game takes its pace from VBlank, so nothing else gets faster. A Game Boy has no
+double speed and slows down as before.
+
+| Where | Change |
+|---|---|
+| Bank 9 | The colors and the sprite order, in an unused bank |
+| VBlank handler `$0242`-`$0274` | The same jobs in shorter code, then the palettes |
+| `$02BB`, `$02CF`, `$02F5`, `$0314`, `$031A` | After a graphics copy or a map write, sets the palettes of the same tiles |
+| End of the logic `$0211` | Copies the sprites in left-to-right order with their palettes, because the leftmost sprite is in front on a Game Boy |
+| Boot `$015C` | Sets up the colors and double speed |
+| `$1A0B`-`$1A45`, `$3F17`-`$3F75` | The calls to bank 9, over two pieces of code that the game never runs |
+| Header `$0143` | Game Boy Color supported |
+
 ## Applying it
 
 Use any IPS patcher on an unmodified copy of the ROM, and save the result under
@@ -107,16 +134,20 @@ a new name. The patch only applies to the stock md5 above.
 
 ## Building it
 
-Python 3 only:
+Python 3. The color patch also needs RGBDS 0.9.0:
 
 ```
 python3 patch.py "Bubble Bobble Part 2 (USA, Europe).gb" -o "Bubble Bobble Part 2 (USA, Europe) [Tearing fix & save patch by thisJUSTin816 v1.1].gb" --ips BubbleBobble2-tearfix-savedpassword.ips
+python3 patch.py "Bubble Bobble Part 2 (USA, Europe).gb" --color -o "Bubble Bobble Part 2 (color).gbc" --ips BubbleBobble2-color-tearfix-savedpassword.ips
 ```
 
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
 replaces, confirms nothing else jumps into the retired scroll routine, and
 rebuilds the same IPS. The tearing fix is `bb2scroll.asm` and the save is
-`bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py).
+`bb2save.asm`, both assembled by [`common/asm.py`](../common/asm.py). The colors
+are `bb2color.py`, `bb2title.py` for the title's logo, and `bb2color.asm`,
+which [Bubble Bobble DX](https://github.com/thisjustin816/bubblebobbledx) shares. `bb2colorhome.asm` ties
+them into this ROM.
 
 ## How it was tested
 
@@ -187,5 +218,36 @@ ROMs are a frame out of step. Stock already drops frames in busy scenes
 (the logic runs long on about 0.3 to 6.6 percent of frames in the seeded runs),
 and the count is the same with the patch on the runs that stay in step.
 
-Not tested on a console or flash cart. The header change, an
+**The color patch** is checked beside the plain one in SameBoy 1.0.5, with the
+same buttons and random numbers:
+
+```
+git clone --branch v1.0.5 https://github.com/LIJI32/SameBoy
+make -C SameBoy bootroms
+python3 verify_color.py SameBoy plain.gb color.gbc
+python3 verify_color.py SameBoy plain.gb color.gbc --gray
+```
+
+It needs NumPy and clang. `--gray` runs both as a Game Boy.
+
+- **Play.** 300 frames of all 80 stages, on both consoles. Work memory at the end
+  of each frame's logic, the sprites, video memory and the save are equal. On a
+  Game Boy Color, every background tile has its own palette, and the sprites are
+  in left-to-right order wherever no line has more than 10.
+- **Speed.** Of 24,000 frames as a Game Boy Color, the plain patch slows down in
+  264 and the color patch in none. As a Game Boy, 263 and 272. A run of 600 frames
+  of every stage had seven frames that took two VBlanks at either speed, because
+  the game itself waits for the second one.
+- **Longer play.** The title, the menus, losing, four story scenes, and runs that
+  clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77
+  through the ending: memory, sound and the save are equal, on both consoles.
+  Zeros written to a channel's volume register are left out of the sound,
+  because one is lost in some frames of the plain patch in the emulator.
+- **Another emulator.** The title, the story and stage 1 also look right in PyBoy
+  2.8.1, in color and in gray.
+- **Controls.** The checks fail on a build without the
+  background palettes and on one without the sprite order.
+- **IPS.** A separate IPS reader turns stock into the ROM with the md5 above.
+
+Neither patch has been tested on a console or flash cart. The header change, an
 MBC1 cartridge with battery RAM, is the part most worth trying on hardware.

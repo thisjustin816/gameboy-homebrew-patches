@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the Bubble Bobble saved password patch in emulation.
+"""Check the Bubble Bobble saved password and missing tile patch in emulation.
 
 usage: verify.py STOCK.gb PATCHED.gb
 
@@ -30,6 +30,7 @@ PROFILE = next(iter(P.ROM_PROFILES.values()))
 C = PROFILE["consts"]
 GRID = ["BCDFGHJK", "LMNPQRST", "VWXZ1345"]
 ENEMIES = 0xFFC3                        # enemies left in the round; 0 clears it
+ITEM, ITEM_STATE, ITEM_COLUMN = 0xC881, 0xC880, 37      # bit 0 of the state starts the item's effect
 VBLANK_VECTOR = 0x0040
 SRAM_SIZE = 0x2000
 # The PASSWORD screen's state: $C900-$C920, less the frame counter ($C901), the
@@ -216,6 +217,23 @@ def worker(job):
         out["log"] = g.play(job["seed"], job["rounds"])
         out["frames"] = hashes
         out["watched"] = sorted(int(v) for v in g.watched)
+    elif kind == "column":              # item effect ITEM_COLUMN, which scrolls the round while the game runs late
+        g.to_password()
+        g.type_word("KLL1")
+        g.to_end()
+        g.press("A", 150)
+        g.step("START", n=5)
+        g.step(n=900)
+        rng, held, pictures = random.Random(1), None, []
+        for frame in range(300):
+            if frame == 60:
+                g.poke(ITEM, ITEM_COLUMN)
+                g.poke(ITEM_STATE, int(g.peek(ITEM_STATE)) | 1)
+            if frame % 6 == 0:
+                held = rng.choice(["LEFT", "RIGHT", "A", "B", None])
+            g.step(*([held] if held else []))
+            pictures.append(g.em.get_screen().copy())
+        g.np.save(job["out"], g.np.array(pictures))
     out["sram"] = g.sram().hex()
     print(json.dumps(out))
 
@@ -248,10 +266,11 @@ def footprint(stock, patched):
     check(P.patch(s, verbose=False) == p, "the patched ROM is exactly what patch.py builds from the stock one")
     ips = P.make_ips(s, p)
     check(apply_ips(s, ips) == p, f"the {len(ips)}-byte IPS patch turns the stock ROM into the patched one")
-    code0, code3, _ = P.assemble(PROFILE)
-    allowed = set(range(PROFILE["save_org"], PROFILE["save_org"] + len(code0)))
+    save, draw, screen, _ = P.assemble(PROFILE)
+    allowed = set(range(PROFILE["save_org"], PROFILE["save_org"] + len(save)))
+    allowed |= set(range(PROFILE["tiles_org"], PROFILE["tiles_org"] + len(draw)))
     f3 = P.file_offset(PROFILE["pf_bank"], PROFILE["pf_org"])
-    allowed |= set(range(f3, f3 + len(code3)))
+    allowed |= set(range(f3, f3 + len(screen)))
     for bank, address, _, _ in PROFILE["hooks"]:
         allowed |= set(range(P.file_offset(bank, address), P.file_offset(bank, address) + 3))
     allowed |= set(PROFILE["header"]) | {0x14D, 0x14E, 0x14F}
@@ -335,6 +354,35 @@ def saving(stock, patched, tmp):
 
 NAV = [["UP", "UP", "UP", "A"], ["UP", "RIGHT", "A", "UP", "UP", "A"],
        ["LEFT", "UP", "UP", "UP", "RIGHT", "A", "DOWN", "DOWN", "A"], ["UP", "RIGHT", "RIGHT", "A"]]
+
+
+def missing_tiles(stock, patched, tmp):
+    print("a tile column drawn late")
+    import numpy as np
+    pictures = []
+    for name, rom in (("stock", stock), ("patched", patched)):
+        path = os.path.join(tmp, name + ".npy")
+        run(kind="column", rom=rom, out=path)
+        pictures.append(np.load(path))
+    before, after = pictures
+    wrong = (before != after).any(3)
+    frames = np.nonzero(wrong.any((1, 2)))[0]
+    check(len(frames) > 60, f"the stock game leaves a gap for {len(frames)} frames that the patched one doesn't")
+    if not len(frames):
+        return
+    widest = narrow = gap = 0
+    for frame in frames:
+        rows, columns = np.nonzero(wrong[frame])
+        widest = max(widest, columns.max() - columns.min() + 1)
+        left = columns.min()
+        if columns.max() - left < 7 or left < 8:
+            continue
+        area = np.s_[rows.min():rows.max() + 1]
+        narrow += 1
+        beside = after[frame][area, left - 8:left]
+        gap += (after[frame][area, left:left + 8] == beside).all() and (before[frame][area, left:left + 8] != beside).any()
+    check(widest <= 8 and rows.max() - rows.min() < 8, "nothing else in the picture differs")
+    check(gap == narrow > 0, f"the patched floor goes on across the gap in {gap} of the {narrow} frames that show all of it")
 
 
 def looks_typed(stock, patched, tmp):
@@ -435,7 +483,7 @@ class Call:
 
 def routines(patched):
     print("the routines on their own (PyBoy)")
-    _, _, labels = P.assemble(PROFILE)
+    _, _, _, labels = P.assemble(PROFILE)
     call = Call(patched)
     regs = dict(A=0x5A, F=0xB0, B=0x11, C=0x22, D=0x33, E=0x44, HL=0x5566)
     kept = lambda r, keys: r["sp_balanced"] and all(r[k] == regs[k] for k in keys)
@@ -513,6 +561,7 @@ def main():
     no_save(stock, patched)
     saving(stock, patched, tmp)
     looks_typed(stock, patched, tmp)
+    missing_tiles(stock, patched, tmp)
     print()
     if failures:
         for f in failures:
