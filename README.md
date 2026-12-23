@@ -91,7 +91,7 @@ the ROM.
 ## Building a patch
 
 Each folder has the assembly source, the patch script and a test script. Only
-Python 3 is needed to build:
+Python 3 and the [shared scripts](#shared-scripts) are needed to build:
 
 ```
 cd roguecraft
@@ -107,10 +107,13 @@ Each folder's README explains what the patch changes and how it was tested.
 
 ## Shared scripts
 
-The code every game's scripts use lives in [`common/`](common/): `asm.py`, the
-small LR35902 assembler; `ips.py`, which writes and applies IPS patches; and
-`checksum.py`, the header and global checksums. Each script that imports from
-`common/` adds it to its import path, so the commands above still run from
-inside a game's folder. A change to `common/` reaches every patch, so after one,
-run `python3 common/test_ips.py`, then rebuild each patch and check that its
-IPS comes out the same as the committed one.
+The code that every game's scripts use is a submodule, `common/`:
+[gb-patch-tools](https://github.com/thisjustin816/gb-patch-tools). It has the
+assembler, the IPS code and the checksums, among others, and the ROM collections
+use it too. A clone needs `git submodule update --init` before it can build a
+patch. Each script adds `common/` to its import path, so the commands above
+still run from inside a game's folder.
+
+Make changes in gb-patch-tools, then move the submodule to the new commit. That
+reaches every patch, so run `python3 common/tests/test_ips.py`, rebuild each
+patch and check that its IPS comes out the same as the committed one.
