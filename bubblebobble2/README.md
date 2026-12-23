@@ -12,12 +12,13 @@ Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix, the pause fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `e63eddf4fe4310050df158dac36a3276` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `dcbd809f296e9f2d76c8a1f3e49b73ca` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `733234ed15c3d57b03fc6a12e62f3338` |
 
 Apply one of them, not both. They use the same save.
 
 ## Versions
 
+- **v1.3:** the color patch puts overlapping sprites in the right order in the busiest frames too. The other patch is unchanged. Saves still work.
 - **v1.2:** adds the pause fix and the color patch. Saves from v1.0 and v1.1 still work.
 - **v1.1:** one patch with the tearing fix and the saved password. The IPS is byte for byte the one v1.0 shipped as the save patch, so a ROM made from it is unchanged. Only the tearing-only patch is gone.
 - **v1.0:** the first release, two patches: the tearing fix alone, and the tearing fix with the saved password.
@@ -129,8 +130,8 @@ bank). The SRAM is enabled only while `save_stage` and `pf_begin` use it.
 
 On a Game Boy Color, everything is in full color: eight palettes for the
 sprites, and eight for each world's background. The colors are the ones Classic
-Bubble Bobble uses. The art is the original's, apart from Mighta's dark face. On a Game Boy, the game stays in
-its four shades.
+Bubble Bobble uses. The art is the original's, apart from Mighta's dark face. On
+a Game Boy, the game stays in its four shades.
 
 **Speed.** The original slows down when a lot is going on, because its logic then
 needs more than one frame. The color patch runs the processor at double speed,
@@ -138,13 +139,19 @@ so the logic fits in one frame and the colors take no time from the game. The
 game takes its pace from VBlank, so nothing else gets faster. A Game Boy has no
 double speed and slows down as before.
 
+In the busiest frames that still left too little time to order the sprites. The
+largest single cost was the check for enemies that touch each other (`$2653`).
+At double speed a new version runs from work RAM. It gives the same results, but
+compares the columns first, which rules out nearly every pair.
+
 | Where | Change |
 |---|---|
 | Bank 9 | The colors and the sprite order, in an unused bank |
 | VBlank handler `$0242`-`$0274` | The same jobs in shorter code, then the palettes |
 | `$02BB`, `$02CF`, `$02F5`, `$0314`, `$031A` | After a graphics copy or a map write, sets the palettes of the same tiles |
 | End of the logic `$0211` | Copies the sprites in left-to-right order with their palettes, because the leftmost sprite is in front on a Game Boy |
-| Boot `$015C` | Sets up the colors and double speed |
+| Bank 1 `$6D22` | Calls the new check for enemies that touch |
+| Boot `$015C` | Sets up the colors and double speed, and copies the check to work RAM |
 | `$1A0B`-`$1A45`, `$3F17`-`$3F75` | The calls to bank 9, over two pieces of code that the game never runs |
 | Header `$0143` | Game Boy Color supported |
 
@@ -252,6 +259,7 @@ git clone --branch v1.0.5 https://github.com/LIJI32/SameBoy
 make -C SameBoy bootroms
 python3 verify_color.py SameBoy plain.gb color.gbc
 python3 verify_color.py SameBoy plain.gb color.gbc --gray
+python3 verify_color.py SameBoy plain.gb color.gbc --touch
 ```
 
 It needs NumPy and clang. `--gray` runs both as a Game Boy.
@@ -261,10 +269,13 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
   Game Boy Color, every background tile has its own palette, and the sprites are
   in left-to-right order wherever no line has more than 10.
 - **Speed.** Of 24,000 frames as a Game Boy Color, the plain patch slows down in
-  264 and the color patch in none. As a Game Boy, 264 and 274. Over 1500 frames
-  of every stage in color, 120,000 in all, the counts are 4246 and two. Five of
-  those frames kept the game's own sprite order, because the frame ran too long
-  to sort them.
+  264 and the color patch in none. As a Game Boy, 264 and 275. Two runs of 1500
+  frames of every stage in color, 240,000 in all, had 8799 slow frames with the
+  plain patch and none with the color patch, and the sprites were in order in
+  every frame.
+- **Enemies that touch.** `--touch` puts random enemies in the game. The new
+  check and the original gave the same answer each of 11,068 times, 1280 of them
+  with a touch.
 - **Longer play.** The title, the menus, losing, four story scenes, and runs that
   clear about 24 stages in a row from stages 1, 16, 38 and 58, and from stage 77
   through the ending: memory, sound and the save are equal, on both consoles.

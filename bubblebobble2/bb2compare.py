@@ -1,13 +1,17 @@
 """Play two copies of Bubble Bobble Part 2 together and compare them: the patched ROM, and the same game with colors. On a Game Boy,
 the second one has no colors."""
+import random
+from collections import Counter
+
 import bb2color
 from sameboy import DOWN, FRAME, RAM, START, VRAM, buttons
 
+TOUCH = (0x6D22, 0x6D25)            # before and after the check for an object that touches another
 HOOKS = (0x220, 0x21A)              # the VBlank handler, and the end of a frame's logic, which is where a slow frame ends too
 TITLE, PLAYING = 0x387F, 0x390      # the game's current routine
 
-# Times and interrupt state, the main loop's stack, and pointers to routines that Bubble Bobble DX moves
-FREE = {0xBCA, 0xBCB, 0x102, 0x111, 0x112, 0x154, *range(0x16A, 0x16D), *range(0x3C2, 0x3EA), *range(0xC00, 0xCA0), *range(0xF00, 0xF80)}
+# Times and interrupt state, the main loop's stack, work of the check in bb2touch.asm, and pointers to routines that Bubble Bobble DX moves
+FREE = {0x61F, 0x620, 0x621, 0xBCA, 0xBCB, 0x102, 0x111, 0x112, 0x154, *range(0x16A, 0x16D), *range(0x3C2, 0x3EA), *range(0xC00, 0xCA0), *range(0xF00, 0xF80)}
 
 
 def save(number):
@@ -105,3 +109,29 @@ def play(pair, number, frames, rom, in_color=True):
     if in_color and not colored(pair.port):
         raise AssertionError(f"stage {number}: wrong palettes")
     return slow
+
+
+def touch(pair, seed, count=300):
+    """Give the check for objects that touch the same random objects in both copies, at the hooks 2 and 3. Return how many times
+    it found each side."""
+    choose, found = random.Random(seed), Counter()
+    for _ in range(count):
+        if not all([machine.run(2, 300 * FRAME) for machine in pair.machines]):
+            break                                       # no enemies left here
+        column, line = choose.randrange(256), choose.choice((0xE2, 0xE3, 0xE8, choose.randrange(256)))
+        tables = ((0x185, lambda: choose.choice((0, 1, 2, 0x7F, 0x80, 0xFF, 5))), (0x24D, lambda: choose.choice((0x78, 0, 0x77, 0x79, 9))),
+                  (0x2C5, lambda: column + choose.randint(-10, 10) if choose.random() < 0.3 else choose.randrange(256)),
+                  (0x2ED, lambda: line + choose.choice((0, choose.randint(-10, 10)))))
+        values = {base + number: value() & 0xFF for base, value in tables for number in range(20)}
+        kept = [machine.memory(RAM)[:0x1000].copy() for machine in pair.machines]
+        for machine in pair.machines:
+            for at, value in values.items():
+                machine.poke(0xC000 + at, value)
+        pair.run(3)
+        results = [[machine.peek(at) for at in (0xC61E, 0xC5F3, 0xCBBD, 0xCBBE)] for machine in pair.machines]
+        if results[0] != results[1]:
+            raise AssertionError(f"object {pair.own.peek(0xC5EE)}: {results}, {values}")
+        found[results[0][0]] += 1
+        for machine, memory in zip(pair.machines, kept):
+            machine.memory(RAM)[:0x1000] = memory
+    return found
