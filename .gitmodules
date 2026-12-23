@@ -1,0 +1,4 @@
+[submodule "common"]
+	path = common
+	url = https://github.com/thisjustin816/gb-patch-tools
+	branch = main
