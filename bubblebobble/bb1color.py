@@ -106,7 +106,7 @@ SPRITES = (
     (0x66EF, 0x20, "orange", "pink"), (0x670F, 0x20, "purple", "pink"), (0x672F, 0x20, "blue", "pink"), (0x674F, 0x40, "bub", "pink"),
     (0x678F, 0x20, "purple", "pink"), (0x67AF, 0x20, "pink", "orange"), (0x67CF, 0x20, "yellow", "orange"), (0x67EF, 0x20, "orange", "pink"),
     (0x680F, 0x20, "blue", "pink"), (0x682F, 0x20, "blue", "pink"), (0x684F, 0x20, "orange", "pink"), (0x686F, 0x80, "pale", "pink"),
-    (0x68EF, 0x200, "purple", "pink"), (0x730F, 0x40, "yellow", "blue"), (0x734F, 0x20, "blue", "pink"), (0x736F, 0x20, "yellow", "pink"),
+    (0x68EF, 0x200, "pale", "pink"), (0x730F, 0x40, "yellow", "blue"), (0x734F, 0x20, "blue", "pink"), (0x736F, 0x20, "yellow", "pink"),
     (0x738F, 0x40, "blue", "pink"), (0x73CF, 0x40, "orange", "pink"), (0x740F, 0x40, "blue", "pink"), (0x744F, 0x20, "pink", "bub"),
     (0x746F, 0x20, "purple", "pink"), (0x5F77, 0x100, "blue", "blue"),
     # enemies and what they throw. Some have separate graphics for when they are angry, or for half of that.
