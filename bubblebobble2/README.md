@@ -12,13 +12,13 @@ Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix, the pause fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `e63eddf4fe4310050df158dac36a3276` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `701059fb51d300c2383f37f40d78d199` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `6659eba14b6ed6dc66cbc630c53f11df` |
 
 Apply one of them, not both. They use the same save.
 
 ## Versions
 
-- **v1.4:** in the color patch, the sky of the first 20 stages is a lighter blue. It was almost the color of the bubbles and the blue enemies. The other patch is unchanged. Saves still work.
+- **v1.4:** in the color patch, some scenery and food had colors that didn't fit what they show. The treetops of the first 20 stages look like Classic Bubble Bobble's, with yellow and orange flowers, where they were the blue of a sky and hid the bubbles. The castle stands in an evening glow with cream clouds, the cave's spikes have one color, and the bananas, lemon and corn are yellow. The other patch is unchanged. Saves still work.
 - **v1.3:** the color patch puts overlapping sprites in the right order in the busiest frames too. The other patch is unchanged. Saves still work.
 - **v1.2:** adds the pause fix and the color patch. Saves from v1.0 and v1.1 still work.
 - **v1.1:** one patch with the tearing fix and the saved password. The IPS is byte for byte the one v1.0 shipped as the save patch, so a ROM made from it is unchanged. Only the tearing-only patch is gone.
