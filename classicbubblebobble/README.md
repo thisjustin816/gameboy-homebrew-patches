@@ -1,15 +1,21 @@
-# Classic Bubble Bobble: Master System physics and saved password
+# Classic Bubble Bobble: Master System physics, saved password and clearer colors
 
 A patch for Classic Bubble Bobble (Game Boy Color) that makes Bub jump, fall and
 shoot like he does in the Master System version, and remembers the last round
-started, offering its password on the PASSWORD screen.
+started, offering its password on the PASSWORD screen. It also changes the few
+colors that made something hard to see.
 
 - Game: Classic Bubble Bobble (USA), 1 MB, MBC5
 - Stock md5: `4bc8467ed91a94ba23648706b551cef5`
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `ClassicBubbleBobble-physics-savedpassword.ips` | The physics and the saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. The ROM stays 1 MB, and the header says MBC5+RAM+BATTERY with 8 KB of RAM. | `2c4c0b9cc0c106051fb195e4ed3365d9` |
+| `ClassicBubbleBobble-physics-savedpassword.ips` | The physics, the clearer colors and the saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. The ROM stays 1 MB, and the header says MBC5+RAM+BATTERY with 8 KB of RAM. | `60c24799d14a1c80ad65eaf0b3be9cd7` |
+
+## Versions
+
+- **v1.1:** changes the colors that hid something. Saves from v1.0 still work.
+- **v1.0:** the physics and the saved password.
 
 ## What was wrong
 
@@ -135,6 +141,19 @@ The save needs a cartridge or flash cart that keeps 8 KB of battery RAM. The
 save file is named after the ROM, so keep the two names in step to keep a save
 across a re-patch.
 
+## The colors
+
+A few things had nearly the color of what was behind them. Everything else keeps its colors.
+
+| Where | Stock | Patched |
+|---|---|---|
+| Points for a catch | black, lost on dark backgrounds | the light blue of the color patch for Bubble Bobble, with a dark edge |
+| Rounds 4 to 8, water | the bubbles' blue | cyan |
+| Rounds 18 to 25, alcoves | brown behind brown enemies | dark brown |
+| Rounds 26 to 50, and rounds 43 to 50 of the third route: sky | the bubbles' blue | light blue |
+| Rounds 18 to 33 of the second route: castle blocks | the purple enemies' purple | indigo |
+| Rounds 26 to 33 of the third route: factory bricks | the blue robots' blue | gray |
+
 ## What the patch changes
 
 | Where | Stock | Patched |
@@ -152,6 +171,9 @@ across a re-patch.
 | Round load, bank 1 `$419B` | `ld a,($C04F)` | `call save_round`, which saves the round and returns that load |
 | PASSWORD screen setup, bank `$3C` `$4036` | `ld ($D683),a` | `call pf_init`, which does that store, then reads the save and runs the encoder |
 | PASSWORD screen, every frame, bank `$3C` `$4196` | `ld a,($D683)` | `call pf_step`, which draws the letters once and returns that load |
+| Background palettes, bank `$0A` | stock colors | sixteen palettes changed |
+| Points, 35 values in banks 4 and 6 | shade 3 | shade 2 with an edge in shade 3 |
+| Points' sprites, bank `$10` `$4888` to `$48EF` | object palette 7 | object palette 1, the bubbles' |
 | Header `$0147`, `$0149` | MBC5, no RAM | MBC5+RAM+BATTERY, 8 KB |
 
 The game moves Bub once every two frames. `move` (bank 2 `$7E1A`) replaces
@@ -200,7 +222,7 @@ a new name. The patch only applies to the stock md5 above.
 Python 3 only:
 
 ```
-python3 patch.py "Classic Bubble Bobble (USA).gbc" -o "Classic Bubble Bobble (USA) [SMS physics & save patch by thisJUSTin816 v1.0].gbc" --ips ClassicBubbleBobble-physics-savedpassword.ips
+python3 patch.py "Classic Bubble Bobble (USA).gbc" -o "Classic Bubble Bobble (USA) [SMS physics & save patch by thisJUSTin816 v1.1].gbc" --ips ClassicBubbleBobble-physics-savedpassword.ips
 ```
 
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
@@ -216,8 +238,8 @@ starts any round, with the round number set as the round loader reads it. All
 of it passes.
 
 - **Footprint.** The patched ROM is exactly what `patch.py` builds, and the IPS
-  turns stock into it when applied by a separate IPS reader. All 626 bytes that
-  differ from stock are the patch's code and table, its hooks, the shot's constants, the two
+  turns stock into it when applied by a separate IPS reader. All 2117 bytes that
+  differ from stock are the patch's code and table, its hooks, the shot's constants, the colors, the two
   cartridge bytes in the header and the checksums.
 - **Filler.** Filling both paddings with `$FF` changes none of 2490 frames of
   password entry and play. The control, breaking the VBlank vector, changes all

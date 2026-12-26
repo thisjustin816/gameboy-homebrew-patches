@@ -11,12 +11,13 @@ color for the Game Boy Color, and whole bubbles.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble-tilefix-savedpassword.ips` | The missing tile fix, and the saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. The ROM stays 128 KB, and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `a1fa04fbb40b9a3f9843975266793efc` |
-| `BubbleBobble-color-tilefix-savedpassword.ips` | All of the above, full color on a Game Boy Color, and whole bubbles on every console. The ROM is 256 KB. | `3e545901b43f5543969f506a9a4419e4` |
+| `BubbleBobble-color-tilefix-savedpassword.ips` | All of the above, full color on a Game Boy Color, and whole bubbles on every console. The ROM is 256 KB. | `76c16dedf27d3b4f7802780d4c5667e8` |
 
 Apply one of them, not both. They use the same save.
 
 ## Versions
 
+- **v1.2:** in the color patch, the points you score are light blue. They were purple, which was hard to read in front of purple walls. The drumstick is brown, not purple. The other patch is unchanged. Saves still work.
 - **v1.1:** adds the missing tile fix and the color patch. Saves from v1.0 still work.
 - **v1.0:** the saved password.
 

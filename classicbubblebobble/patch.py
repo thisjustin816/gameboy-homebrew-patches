@@ -16,7 +16,10 @@ off ledges at less than half the speed while drifting twice as far. This:
   4. Assembles cbbsave.asm into the empty end of bank 0.
   5. Saves the round on every round load, and pre-fills the PASSWORD screen
      with its password, made by the game's own encoder.
-  6. Marks the header MBC5+RAM+BATTERY with 8 KB of RAM and repairs both
+  6. Draws the points for a catch in the light blue that Bubble Bobble's color
+     patch uses, with a dark edge, and changes six background colors
+     that hid the enemies or bubbles in front of them.
+  7. Marks the header MBC5+RAM+BATTERY with 8 KB of RAM and repairs both
      checksums.
 
 It refuses any ROM it has no profile for, checks every byte it replaces before
@@ -44,6 +47,29 @@ OP_CALL = 0xCD
 OP_NOP = 0x00
 BRANCHES = (0xC3, 0xC2, 0xCA, 0xD2, 0xDA, 0xCD, 0xC4, 0xCC, 0xD4, 0xDC)
 RELATIVE = (0x18, 0x20, 0x28, 0x30, 0x38)
+
+# Background palettes (red, green and blue, 0 to 31, from the lightest shade): file offsets, stock, new
+COLORS = (
+    # rounds 4 to 8: the waterfall was as blue as the bubbles
+    ((0x282AE,), ((31, 31, 31), (8, 17, 30), (5, 9, 26), (5, 20, 10)), ((31, 31, 31), (12, 26, 31), (6, 20, 31), (5, 20, 10))),
+    # rounds 18 to 25: the alcoves were as brown as the enemies
+    ((0x2841C,), ((26, 26, 26), (15, 25, 31), (14, 11, 7), (12, 8, 5)), ((26, 26, 26), (15, 25, 31), (8, 6, 5), (6, 4, 3))),
+    # rounds 78 to 93: the blocks were as purple as the enemies
+    ((0x28507, 0x28548, 0x28589), ((31, 25, 31), (20, 10, 25), (12, 5, 15), (10, 0, 15)), ((22, 23, 31), (12, 11, 25), (7, 5, 17), (4, 2, 12))),
+    # rounds 146 to 153: the bricks were as blue as the robots
+    ((0x285BA, 0x285FB), ((15, 18, 25), (12, 15, 22), (9, 12, 19), (4, 7, 15)), ((19, 18, 18), (15, 14, 14), (11, 10, 11), (6, 5, 7))),
+    # rounds 26 to 50 and 163 to 170: the sky was as blue as the bubbles
+    ((0x2844D, 0x2848E, 0x28655, 0x28696, 0x2881C), ((31, 31, 31), (15, 20, 31), (10, 15, 26), (6, 11, 16)), ((31, 31, 31), (17, 27, 31), (10, 20, 29), (6, 11, 16))),
+    ((0x287DB,), ((31, 31, 31), (15, 20, 31), (10, 15, 26), (6, 31, 8)), ((31, 31, 31), (17, 27, 31), (10, 20, 29), (6, 31, 8))),
+    ((0x28665,), ((31, 31, 31), (19, 15, 10), (10, 15, 26), (12, 9, 4)), ((31, 31, 31), (19, 15, 10), (10, 20, 29), (12, 9, 4))),
+    ((0x286A6,), ((31, 31, 31), (19, 15, 10), (10, 15, 26), (10, 8, 4)), ((31, 31, 31), (19, 15, 10), (10, 20, 29), (10, 8, 4))),
+    ((0x286AE,), ((19, 15, 10), (15, 20, 31), (16, 12, 7), (12, 9, 4)), ((19, 15, 10), (17, 27, 31), (16, 12, 7), (12, 9, 4))),
+)
+# The points that rise when Bub catches something: two 8x16 tiles for each value, drawn in shade 3, black in every palette
+POINTS = (*(0x18042 + 0x82 * item for item in range(33)), 0x10742, 0x107C2)
+POINTS_FRAMES = (0x40888, 0x408F0)      # the sprites of both kinds of points: Y, X, tile, attributes
+POINTS_TILES = (0x74, 0x76, 0x7C, 0x7E)
+BLACK_POINTS, BLUE_POINTS = 7, 1        # object palettes; 1 is the bubbles', whose shades 2 and 3 are light and dark blue
 
 ROM_PROFILES = {
     "4bc8467ed91a94ba23648706b551cef5": {
@@ -258,6 +284,41 @@ def check_no_branch_into(rom, profile, lo, hi):
                 raise SystemExit(f"{view[i:i + 2].hex()} at ${i:04X} may branch into ${lo:04X}-${hi - 1:04X}")
 
 
+def edge(tiles):
+    """Points in shade 2 with an edge in shade 3, from two 8x16 tiles that use only shade 3."""
+    lines = [tiles[2 * y] << 8 | tiles[32 + 2 * y] for y in range(16)]
+    if any(tiles[at] != tiles[at + 1] for at in range(0, 64, 2)) or not any(lines):
+        raise SystemExit("the points' graphics are not as expected")
+    if not any(line & 1 for line in lines):
+        lines = [line >> 1 for line in lines]       # room for the edge on the left
+    wide = [(line << 1 | line | line >> 1) & 0xFFFF for line in lines]
+    out = bytearray(64)
+    for y, line in enumerate(lines):
+        around = wide[y] | (wide[y - 1] if y else 0) | (wide[y + 1] if y < 15 else 0)
+        for tile, shift in ((0, 8), (32, 0)):
+            out[tile + 2 * y] = (around & ~line) >> shift & 0xFF
+            out[tile + 2 * y + 1] = around >> shift & 0xFF
+    return bytes(out)
+
+
+def add_colors(rom, original, say):
+    def words(palette):
+        return b"".join((red | green << 5 | blue << 10).to_bytes(2, "little") for red, green, blue in palette)
+
+    for places, old, new in COLORS:
+        for at in places:
+            check_bytes(original, at, words(old), "background palette")
+            rom[at:at + 8] = words(new)
+    for at in POINTS:
+        rom[at:at + 64] = edge(original[at:at + 64])
+    frames = [at for at in range(*POINTS_FRAMES) if original[at] in POINTS_TILES and original[at + 1] == BLACK_POINTS]
+    if len(frames) != 16:
+        raise SystemExit("the points' sprites are not as expected")
+    for at in frames:
+        rom[at + 1] = BLUE_POINTS
+    say(f"colors: {sum(len(places) for places, *_ in COLORS)} background palettes, {len(POINTS)} point values in blue")
+
+
 def patch(rom_bytes, verbose=True):
     rom = bytearray(rom_bytes)
     profile = load_profile(rom_bytes)
@@ -336,6 +397,7 @@ def patch(rom_bytes, verbose=True):
     say(f"shot: {len(profile['shot'])} constants for twice the speed over the same distance; "
         f"fire check at ${off:04X} -> call ${a:04X} fire_gate")
 
+    add_colors(rom, rom_bytes, say)
     add_save(rom, rom_bytes, profile, say)
     g = global_checksum(rom)
     rom[OFF_GLOBAL_SUM], rom[OFF_GLOBAL_SUM + 1] = g >> 8, g & 0xFF
