@@ -21,7 +21,7 @@ from ips import apply_ips
 from PIL import Image
 from pyboy import PyBoy
 
-PROFILE = next(iter(P.ROM_PROFILES.values()))
+PROFILE = P.TRANSLATION
 STATE, STEP = 0xCDC5, 0xCDC6                # the screen the game is on, and its step
 TUTORIAL, ROOM, WARIO_RULES, CONFIG, QUICK, CLEAR = 3, 7, 8, 9, 11, 15
 CURSOR_X, CURSOR_Y = 0xCDCB, 0xCDCC
@@ -34,6 +34,10 @@ CLEAR_SEQUENCES = 20
 PICK_PHRASE = (0x08, 0x4A30)                # E holds the phrase, D the volume
 ROOM_CHECK = (0x08, 0x55B9)                 # A: Mario is at a puzzle; [$DF5A]: 1 or 2 announces an extra one
 VOLUME_NODES = (3, 7, 11)                   # where the three volumes sit on the stage map
+FRAME_X, FRAME_ROWS = 148, range(100, 141)   # the right edge of the reveal box
+PHRASE_FRAME, PHRASE_ROWS = range(148, 151), range(117, 140)     # and of the Quick Picross box
+SIGN_BOX = (112, 0, 152, 16)
+BUTTON_BOX = (112, 56, 149, 72)
 failures = 0
 
 
@@ -214,13 +218,13 @@ def clear_frames(rom):
 
 
 def phrase_screen(rom, volume, number):
-    """Solve every letter of one Quick Picross phrase; returns the phrase box."""
+    """Solve every puzzle of one Quick Picross phrase; returns the phrase box."""
     game = Game(rom)
     game.p.hook_register(*PICK_PHRASE, lambda _: setattr(game.p.register_file, "E", number - 1), None)
     game.m[0xD6CD] = VOLUME_NODES[volume - 1]
     game.enter(QUICK)
-    letters = rom[PROFILE["phrase_counts"] + (volume - 1) * 10 + number - 1]
-    for _ in range(letters):
+    puzzles = rom[PROFILE["phrase_counts"] + (volume - 1) * 10 + number - 1]
+    for _ in range(puzzles):
         for _ in range(60):
             if game.m[LEFT]:
                 break
@@ -232,6 +236,11 @@ def phrase_screen(rom, volume, number):
     image = game.screen()
     game.close()
     return image
+
+
+def inside_frame(image):
+    """Whether the right edge of the phrase box looks the same all the way down."""
+    return len({tuple(image.getpixel((x, y)) for x in PHRASE_FRAME) for y in PHRASE_ROWS}) == 1
 
 
 def caption_screens(rom, keys):
@@ -293,8 +302,13 @@ def main():
             sheet.save(out / f"{name}.png")
 
     check("the patched ROM is what patch.py builds", P.patch(stock, verbose=False) == patched)
-    check("the committed IPS turns the translation into it",
-          apply_ips(stock, (HERE / P.IPS_NAME).read_bytes()) == patched, hashlib.md5(patched).hexdigest())
+    ips = (HERE / P.IPS_NAME).read_bytes()
+    check("the committed IPS turns the translation into it", apply_ips(stock, ips) == patched,
+          hashlib.md5(patched).hexdigest())
+    # The two known copies of the translation differ only in the global checksum.
+    others = bytearray(stock)
+    others[0x14E:0x150] = b"\0\0"
+    check("and gives the same ROM whatever the global checksum was", apply_ips(bytes(others), ips) == patched)
 
     groups = {"tutorial": (tutorial_frames, range(0x6DE5, 0x7340)),
               "rules": (rules_frames, range(0x7646, 0x7836)),
@@ -326,14 +340,21 @@ def main():
                   and message_seen(patched, after, new))
 
     phrases = []
-    for (volume, number), (_, new) in text.PHRASES.items():
+    for (volume, number), (_, _, new) in text.PHRASES.items():
         image = phrase_runs[volume, number].result()
         phrases.append(image)
-        singles = {letter: code for letter, code in P.CAPTION_CODES.items() if len(letter) == 1}
-        check(f"Quick Picross {volume}-{number}, every letter solved",
-              all(shown_at(image.crop((0, 112, 160, 144)), glyph_masks(patched, P.encode(word, singles), 1), white)
+        check(f"Quick Picross {volume}-{number}, every puzzle solved",
+              all(shown_at(image.crop((0, 112, 160, 144)), glyph_masks(patched, P.encode(word, P.PHRASE_CODES), 1), white)
                   for word in new.split()), repr(new))
+        check(f"Quick Picross {volume}-{number} stays inside the frame", inside_frame(image))
     save("phrases", phrases)
+    shades = (153, 255, 85, 0)
+    pixels = [phrases[0].crop(SIGN_BOX).getpixel((x, y)) for y in range(16) for x in range(40)]
+    check("the Quick Picross screen shows the SOBA sign",
+          pixels == [shades[int(c)] for c in "".join(P.SIGN.split())])
+    shades = (153, 153, 85, 0)
+    pixels = [phrases[0].crop(BUTTON_BOX).getpixel((x, y)) for y in range(16) for x in range(37)]
+    check("and the heavier GOT IT! button", pixels == [shades[int(c)] for row in P.BUTTON.split() for c in row[:37]])
     lines = [P.read_phrase(patched, PROFILE, v, n)[1] for v in (1, 2, 3) for n in range(1, 11)]
     old_lines = [P.read_phrase(stock, PROFILE, v, n)[1] for v in (1, 2, 3) for n in range(1, 11)]
     check("the 30 phrases are all different", len(set(lines)) == 30 and len(set(old_lines)) == 25,
@@ -346,10 +367,15 @@ def main():
     save("captions", [screens[key][1] for key in keys])
     for key, (_, new) in text.CAPTIONS.items():
         drawn, _ = screens[key]
-        check(f"caption {key[0]} {key[1]}-{key[2]:02}", drawn == P.encode(new, P.CAPTION_CODES), P.decode(drawn))
-    same = sum(P.read_caption(stock, PROFILE, m, s, n)[2:] == P.read_caption(patched, PROFILE, m, s, n)[2:]
-               for m, stages in (("easy", 1), ("mario", 10), ("wario", 10))
-               for s in range(1, stages + 1) for n in range(1, 11) if (m, s, n) not in text.CAPTIONS)
+        check(f"caption {key[0]} {key[1]}-{key[2]:02}", drawn == P.caption_codes(patched, PROFILE, new), P.decode(drawn))
+        frame = [screens[key][1].getpixel((FRAME_X, y)) for y in FRAME_ROWS]
+        check(f"caption {key[0]} {key[1]}-{key[2]:02} stays inside the frame", set(frame) == {0})
+
+    def caption(rom, key):
+        _, _, x, y, codes = P.read_caption(rom, PROFILE, *key)
+        return x, y, P.decode(codes)
+
+    same = sum(caption(stock, key) == caption(patched, key) for key in P.caption_keys() if key not in text.CAPTIONS)
     check("every other caption is unchanged", same == 210 - len(text.CAPTIONS), str(same))
 
     pictures = {}

@@ -1,80 +1,74 @@
 # Picross 2: English text fixes
 
-A patch for Zed's English translation of Picross 2 (Game Boy). It fixes typos,
-lines that don't say what the Japanese says, captions that don't match their
-pictures, a message that lost its first letter, and Quick Picross phrases that
-appeared twice.
+A patch for Zed's English translation of Picross 2 (Game Boy). It rewrites the
+messages and picture captions that don't say what the Japanese says, fixes the
+typos, and gives Quick Picross its Japanese puzzles back.
 
-The translation is Zed's work (v1.0, November 2014) and is not included here.
-Zed was not involved in this patch.
+Zed's translation v1.0 (November 2014) comes from
+[its romhacking.net page](https://www.romhacking.net/translations/2303/) and is
+not included here. Its credits are hacking by Zed, and translating by Google and
+Bing Translate with help from Seihen, with a Quick Picross suggestion from
+KingMike. Zed was not involved in this patch.
 
 - Game: Picross 2 (Japan) (SGB Enhanced) with Zed's English translation v1.0 applied, 512 KB
+- Stock md5: `34bc051c58166d7bd1fc2540870edfdb`
 - Stock md5: `6d5ce8847acd4a27190e32207859f467`
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `Picross2-text-fixes.ips` | Revises 20 messages, 36 picture captions, 5 Quick Picross phrases and one line on the CONFIG screen, and shows the first letter of the last stage-clear message. | `81fa1fce41ebe1e110b974b0673c461a` |
+| `Picross2-text-fixes.ips` | Revises 49 messages, 108 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `7ffd1b8a24e5a6b5cde0c493a0f2ec2d` |
 
-Apply the English translation to the Japanese ROM first, then this patch to the
-result. The patch does not work on the Japanese ROM. Puzzles, saves and
-everything else in the game are unchanged, so an existing save keeps working:
-rename it to match the new ROM.
+Apply Zed's IPS to the Japanese ROM first, then this patch to the result. The
+patch does not work on the Japanese ROM. The two md5s are the same translation:
+the first is the ROM that Zed's IPS makes, and the second has its global
+checksum repaired. Both give the same patched ROM.
+
+The picture puzzles and the save format are unchanged, so an existing save keeps
+working: rename it to match the new ROM.
 
 ## What changes
 
 **Messages.** "Stages 7 anis on are harder" and "Easy Picross is all cleat" are
-spelled right, and "o to the next stage" has its G back. Some messages said
-something else than the Japanese:
+spelled right, and "o to the next stage" has its G back. Others said something
+else than the Japanese:
 
-| Where | Before | After | The Japanese says |
-|---|---|---|---|
-| Stage 4 unlocked | you will have 90 minutes in total for each puzzle | you have 90 minutes for all 4 pieces | one limit covers the four pieces of a picture |
-| Stage 7 unlocked | There's no celebrating until all 4 pieces are solved | Solving one of the 4 pieces gets no fanfare. Fewer clues, but good luck! | the fanfare after each piece is gone, which leaves fewer clues |
-| Quick Picross unlocked | Think fast and... | It's a little different! | this mode differs from the ones before it |
-| Extra puzzle | Oh no! | But wait! | this stage has one more puzzle |
-| Last extra puzzle | Only one more! | One for an ace! | one more for someone as good as you |
-| Wario's Picross rules, and CONFIG | playing carefully | solve at your own pace | take your time, with no limit |
-| How to Play | 3 boxes in a row then 1 box | 3 boxes in a row, a gap, then 1 box | the second group is apart from the first |
-
-**Captions.** 36 of the 210 picture captions change. Some were misspelled or
-wrong, such as "Pteranadon", "karate" for kung fu and "date" for an arranged
-marriage meeting. Others lost a detail or a joke. Issun-boshi, Kintaro and
-Momotaro keep their Japanese names, the way the translation already treats
-Urashima Taro.
-
-**Quick Picross.** Five of the 30 phrases were repeats of other phrases in the
-same volume. The Japanese has 30 different ones, each a proverb or song that
-turns into something else halfway. The new five are English jokes in that style
-and not translations:
-
-| Volume and phrase | Repeated | Now |
+| Where | Before | After |
 |---|---|---|
-| 2-4 | A Lynx To The Past | Win some Lose sum |
-| 2-5 | The Legend of Zed | The Wizard of Ahs |
-| 2-6 | Thresher Island | Oh my gourd Merci |
-| 3-5 | Alibaba in Wonderland | Newton saw the ape fall |
-| 3-7 | A will is a dead giveaway | Is Mister Turtle at home |
+| How to Play | 3 boxes in a row then 1 box | 3 boxes in a row, a gap, then 1 box |
+| Hints | The answers for that combination will be shown. | Every answer in that row and column will be shown. |
+| Wario's Picross rules | Use all the clues to solve the puzzle. | You'll have to find all the clues on your own. |
+| Extra puzzle | Oh no! One more puzzle! | This stage has... one more puzzle! |
+| Quick Picross unlocked | It's time for Quick Picross. | Next up, the nail-biting Quick Picross. |
+| Stage 4 unlocked | you will have 90 minutes in total for each puzzle | you have 90 minutes for all 4 pieces |
+| Stage 7 unlocked | There's no celebrating until all 4 pieces are solved. | Solving one of the 4 pieces gets no fanfare. You'll have a bit less to go on |
 
-[NOTES.md](NOTES.md) lists every change with the Japanese beside it, says what
-each one rests on, and names the lines that are still uncertain. No native
-speaker has reviewed them.
+**Captions.** Some were misspelled or wrong, such as "Pteranadon", "karate" for
+kung fu, and "date" for an arranged marriage meeting. Others lost a detail or a
+joke: "Game Boy" is now "You, right now!", and the ten captions of Wario stage 6
+tell its two comic strips again. Issun-boshi, Kintaro, and Momotaro keep their
+Japanese names, as Urashima Taro already did.
 
-## Left as it was
+**Quick Picross.** The Japanese phrases are puns that open like a well-known
+saying, song, or title and end as something else. The translation replaced the
+puzzles with English letters and the phrases with new ones, five of them twice.
+Here each puzzle is the original Japanese character, and solving it fills in the
+next letters of an English pun built the same way: "Shichinin no samurai"
+(Seven Samurai) turning into "samugariya", people who feel the cold, is "Seven
+Shiverers". GOT IT! asks for the English letters. The shop curtain behind Mario
+is back and reads SOBA, and the GOT IT! button has heavier lettering.
 
-- Wario 10-07 reads "Tylosteus", a rejected older name for Pachycephalosaurus. The
-  right name is 105 pixels wide and the caption box holds 88.
-- The ten captions of Wario stage 5 form one English sentence. In Japanese each
-  is the reading of the kanji in its picture.
+[NOTES.md](NOTES.md) lists every change with the Japanese beside it and what
+each one rests on. No native speaker has reviewed them.
 
-## How it was tested
+## Testing
 
 `verify.py` runs both ROMs in PyBoy 2.8.1. It opens the tutorial, the Wario's
-Picross rules, the extra-puzzle messages and all 20 stage-clear sequences, and
+Picross rules, the extra-puzzle messages, and all 20 stage-clear sequences, and
 compares the pixels of every changed message with the game's font. It chisels
-every letter of the five new phrases, and it draws all 36 changed captions on
-the reveal screen of one Easy Picross puzzle. It also checks that the other 174 captions are the same, and
-that the CONFIG screen differs only in that one line. Run with the unpatched
-translation in both places, the checks for changed text fail.
+every puzzle of all 30 phrases and reads the finished lines off the screen. It
+draws all 108 changed captions on the reveal screen of one Easy Picross puzzle,
+checks that each stays inside its frame, and checks that the other 102 captions
+are the same and that the CONFIG screen differs only in one line.
 
 The script jumps to most of these screens by writing to the game's memory, and
 nobody has played the patched game from start to finish. It has not been
