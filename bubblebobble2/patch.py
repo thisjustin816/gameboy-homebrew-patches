@@ -23,7 +23,8 @@ It also makes the cartridge battery-backed and adds a bank:
      routines from bb2save.asm into bank 8, with trampolines in bank 0.
   9. Save the password on every stage load, and pre-fill the PASSWORD screen
      with it.
- 10. Repair the global checksum.
+ 10. With --color, add the colors (colorize.py). This needs RGBDS.
+ 11. Repair both checksums.
 
 It refuses any ROM it has no profile for, and checks every byte it replaces
 before replacing it.
@@ -82,6 +83,24 @@ ROM_PROFILES = {
         "vblank_dma_call": (0x023F, bytes.fromhex("cd80ff")),
         # The boot's call to the WRAM clear
         "boot_call": (0x0156, bytes.fromhex("cd7f02")),
+        # Background updates are packets for the VBlank handler: address, count, tiles, and a zero after the last one.
+        # Several are queued without the zero, so the handler goes on with old bytes and writes to wrong addresses.
+        # Every copier ends in the routine at $2C97, which gets the zero from B, the finished loop counter.
+        # (offset, original bytes, new bytes)
+        "packet_ends": [
+            (0x02C9F, "3e02ea02c1c9", "781218dfffff"),              # ld a,b / ld (de),a / jr 2C82, the same exit
+            (0x0BC24, "3e02ea02c13e03c3597c", "cd9f2c3e03c3597cffff"),      # call 2C9F
+            (0x1F50F, "3e02ea02c1c9", "c39f2cffffff"),              # jp 2C9F
+            # The symbol typed on the PASSWORD screen: ld hl,C113 / ld (hl+),a / ld (hl),d / inc hl / ld (hl),a, with A = 0
+            (0x1F9ED, "afea13c17aea14c1", "af2113c122722377"),
+            # Text whose stored length takes in the first byte of the next text
+            (0x1F688, "0e98c509", "0d98c509"),
+            (0x1F696, "0e98c509", "0d98c509"),
+            (0x1F7CB, "1098220b", "0f98220b"),
+            (0x1F7DB, "1198420c", "1098420c"),
+            (0x1F801, "1298820d", "1198820d"),
+            (0x1F813, "1298a20d", "1198a20d"),
+        ],
         # The save
         "save": {
             "rom_size": 0x40000,
@@ -107,7 +126,7 @@ ROM_PROFILES = {
                 "WORLD": 0xC10A, "NEXT_SUBSTATE": 0x2E8C,
                 "CURSOR_X": 0xC211, "CURSOR_END": 0x6C,
                 "VBLANK_FLAGS": 0xC102,
-                "Q_HIGH": 0xC111, "Q_LOW": 0xC112, "Q_COUNT": 0xC113, "Q_TILE": 0xC114,
+                "Q_HIGH": 0xC111, "Q_LOW": 0xC112, "Q_COUNT": 0xC113, "Q_TILE": 0xC114, "Q_END": 0xC115,
                 "SLOT_HIGH": 0x98, "SLOT_LOW": 0x86,          # slot 0 is $9886: the game adds 3 to the slot number
                 "PF_LEFT": 0xA5,                # HRAM the game never reads or writes
             },
@@ -193,7 +212,7 @@ def check_no_branches_into(rom, address, span, what):
             raise SystemExit(f"{what}: {rom[i:i + 3].hex()} at {i:#07x} branches into it")
 
 
-def patch(rom_bytes, verbose=True):
+def patch(rom_bytes, verbose=True, color=False):
     rom = bytearray(rom_bytes)
     profile = load_profile(rom_bytes)
     say = print if verbose else (lambda *a, **k: None)
@@ -248,7 +267,18 @@ def patch(rom_bytes, verbose=True):
     rom[off:off + 3] = bytes([OP_CALL, a & 0xFF, a >> 8])
     say(f"boot's WRAM clear call at {off:#07x} -> call ${a:04X} boot_init")
 
+    for off, old, new in profile["packet_ends"]:
+        old, new = bytes.fromhex(old), bytes.fromhex(new)
+        check_bytes(rom_bytes, off, old, "background packet")
+        rom[off:off + len(new)] = new
+    say(f"{len(profile['packet_ends'])} background packet fixes")
+
     add_save(rom, rom_bytes, profile, body_end, say)
+    if color:
+        from colorize import colorize
+        rom = bytearray(colorize(bytes(rom)))
+        rom[OFF_HDR_SUM] = header_checksum(rom)
+        say("added the colors")
     g = global_checksum(rom)
     rom[OFF_GLOBAL_SUM], rom[OFF_GLOBAL_SUM + 1] = g >> 8, g & 0xFF
     say(f"global checksum {g:#06x}")
@@ -311,9 +341,10 @@ def main():
     ap.add_argument("rom", help="stock Bubble Bobble Part 2 ROM")
     ap.add_argument("-o", "--output", help="patched ROM to write")
     ap.add_argument("--ips", help="IPS patch to write")
+    ap.add_argument("--color", action="store_true", help="the color version")
     args = ap.parse_args()
     original = open(args.rom, "rb").read()
-    patched = patch(original)
+    patched = patch(original, color=args.color)
     if args.output:
         open(args.output, "wb").write(patched)
         print(f"wrote {args.output}  (md5 {hashlib.md5(patched).hexdigest()})")

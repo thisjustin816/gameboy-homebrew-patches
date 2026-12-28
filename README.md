@@ -13,18 +13,20 @@ own copy of the game, and check its md5 against the patch's README first. Each
 patch is made for one exact release, and the build script refuses any other.
 Historical standalone diagnostic ROMs are retained with their matching source.
 Use Bacon Bit Bench for current diagnostic tests and development.
-The Disney Afternoon Collection is another exception: it combines four ROMs
-into one, so it comes as a build script instead of an IPS file.
+The Disney Afternoon Collection and Bubble Bobble DX are other
+exceptions: each combines several ROMs into one, so it comes as a build script
+instead of an IPS file.
 
 | Game | Folder | What the patch does |
 |---|---|---|
 | Hermano / Hermano (ModRetro) | [`hermano/`](hermano/) | Adds a battery save. The game saves during play, and **B** on the title screen resumes. Covers the original release and the ModRetro Chromatic release. |
 | Roguecraft GB | [`roguecraft/`](roguecraft/) | Saves a run to resume later: arriving on each floor saves it, and START GAME offers **RESUME GAME**. Also fixes the chest count on the end screen, chests that could be opened twice, and enemies that go invisible after the mini-map closes. The title screen reads `v1.000b`, and the RESUME GAME menu clears the title's menu away while it's up. |
-| Bubble Bobble | [`bubblebobble/`](bubblebobble/) | Adds a saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. |
+| Bubble Bobble | [`bubblebobble/`](bubblebobble/) | Draws the floor tiles the game can drop while a round scrolls. Also adds a saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. A second patch adds full color on a Game Boy Color, and draws whole bubbles instead of half of each in turn. |
 | Classic Bubble Bobble | [`classicbubblebobble/`](classicbubblebobble/) | Makes Bub jump, fall and shoot like the Master System version: a faster, higher-arcing jump with more control in the air, quicker falls off ledges, and a shot that snaps out twice as fast over the same distance. Also adds a saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. |
-| Bubble Bobble Part 2 | [`bubblebobble2/`](bubblebobble2/) | Stops the screen from tearing while the camera scrolls. The game wrote the scroll registers partway down the picture; the patch makes those writes wait for VBlank. Also adds a saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. |
+| Bubble Bobble Part 2 | [`bubblebobble2/`](bubblebobble2/) | Stops the screen from tearing while the camera scrolls. The game wrote the scroll registers partway down the picture; the patch makes those writes wait for VBlank. Also stops pausing from damaging a sprite's graphics, and adds a saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. A second patch adds full color on a Game Boy Color and removes the slowdowns there. |
 | Legion of Evil | [`legionofevil/`](legionofevil/) | Adds a battery save for upgrades and money, a title menu (continue, new run, erase save), and a pause menu that can save a run partway through and continue it later. On a Game Boy Color or ModRetro Chromatic it runs in color at double speed with 16 selectable themes, which removes most slowdown, and keeps the player sprite from disappearing in crowds. Hits flash the player, and the rumble patch runs a rumble motor on hits and when a boss comes in. Also fixes a strip at the top of the screen that shifted when the camera scrolled. |
 | Disney Afternoon Collection | [`disney-afternoon/`](disney-afternoon/) | Puts DuckTales, DuckTales 2, TaleSpin and Darkwing Duck on one cart, with a splash and a game menu drawn from the PC Disney Afternoon Collection's art. Each game runs exactly as on its own cart. |
+| Bubble Bobble DX | [Its own repository](https://github.com/thisjustin816/bubblebobbledx) | Puts Classic Bubble Bobble, Bubble Bobble and Part 2, each with its patch above, on one MBC5 cartridge with a title screen and a color menu. Each game runs its own code and keeps its own saved password. Part 1 and Part 2 are in full color, and Part 2 does not slow down. |
 | The Chessmaster | [`chessmaster/`](chessmaster/) | Fixes two bugs that crash or freeze the game while the computer thinks, mostly on long searches such as the Infinite level: a thinking clock that adds one to a byte of the search's data instead of the clock, and a root move list left out of order after a re-search, which sends the search into a line it can't play. Also makes the threefold repetition draw follow FIDE's rule: the stock game compared only where the pieces stand, so it ended games in positions that had not repeated. |
 | Picross 2 | [`picross2/`](picross2/) | Fixes the English text of Zed's translation: typos, messages and picture captions that don't match the Japanese, a message missing its first letter, and Quick Picross phrases that appeared twice. |
 
@@ -90,7 +92,7 @@ the ROM.
 ## Building a patch
 
 Each folder has the assembly source, the patch script and a test script. Only
-Python 3 is needed to build:
+Python 3 and the [shared scripts](#shared-scripts) are needed to build:
 
 ```
 cd roguecraft
@@ -106,10 +108,13 @@ Each folder's README explains what the patch changes and how it was tested.
 
 ## Shared scripts
 
-The code every game's scripts use lives in [`common/`](common/): `asm.py`, the
-small LR35902 assembler; `ips.py`, which writes and applies IPS patches; and
-`checksum.py`, the header and global checksums. Each script that imports from
-`common/` adds it to its import path, so the commands above still run from
-inside a game's folder. A change to `common/` reaches every patch, so after one,
-run `python3 common/test_ips.py`, then rebuild each patch and check that its
-IPS comes out the same as the committed one.
+The code that every game's scripts use is a submodule, `common/`:
+[gb-patch-tools](https://github.com/thisjustin816/gb-patch-tools). It has the
+assembler, the IPS code and the checksums, among others, and the ROM collections
+use it too. A clone needs `git submodule update --init` before it can build a
+patch. Each script adds `common/` to its import path, so the commands above
+still run from inside a game's folder.
+
+Make changes in gb-patch-tools, then move the submodule to the new commit. That
+reaches every patch, so run `python3 common/tests/test_ips.py`, rebuild each
+patch and check that its IPS comes out the same as the committed one.

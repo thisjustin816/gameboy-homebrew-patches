@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Remember the last round started in Bubble Bobble (Game Boy), and offer its
-password on the PASSWORD screen.
+"""Remember the last round started in Bubble Bobble (Game Boy), offer its
+password on the PASSWORD screen, and draw the tiles the game drops when it runs
+late.
 
   1. Assembles bb1save.asm: the round save and the SRAM switches into the run
      of unused bytes between the interrupt vectors and the header in bank 0,
@@ -8,8 +9,12 @@ password on the PASSWORD screen.
   2. Saves the round and the password flags on every round load.
   3. Pre-fills the PASSWORD screen with the saved round's password, made by
      the game's own encoder.
-  4. Marks the header MBC1+RAM+BATTERY with 8 KB of RAM and repairs both
-     checksums.
+  4. Assembles bb1tiles.asm into the same run in bank 0, and calls it where the
+     VBlank handler calls the tile queue writer.
+  5. Marks the header MBC1+RAM+BATTERY with 8 KB of RAM.
+  6. With --color, adds the colors and the sprite table (colorize.py). This
+     needs RGBDS.
+  7. Repairs both checksums.
 
 It refuses any ROM it has no profile for and checks every byte it replaces
 before replacing it.
@@ -36,13 +41,15 @@ ROM_PROFILES = {
         "name": "Bubble Bobble (USA, Europe)",
         "save_org": 0x0061,             # bank 0, between the vectors and the header
         "save_padding": (0x0061, 0x0100),       # all $FF
+        "tiles_org": 0x00C6,            # the same run in bank 0
         "pf_bank": 3,                   # the PASSWORD screen's bank
         "pf_org": 0x7800,
         "pf_padding": (0x771B, 0x7F00),         # all $FF
         "header": {0x147: (0x01, 0x03),         # MBC1 -> MBC1+RAM+BATTERY
                    0x149: (0x00, 0x02)},        # no RAM -> 8 KB
         # (bank, address, stock bytes, label): each becomes a call
-        "hooks": [(0, 0x1848, "2180dc", "save_round"),   # ld hl,$DC80, the round loader's first instruction
+        "hooks": [(0, 0x0C78, "cd0103", "draw_tiles"),      # call $0301 in the VBlank handler
+                  (0, 0x1848, "2180dc", "save_round"),   # ld hl,$DC80, the round loader's first instruction
                   (3, 0x7104, "ea13c9", "pf_init"),      # ld (SLOT),a in the PASSWORD screen's setup
                   (3, 0x7129, "fa1cc9", "pf_step")],     # ld a,(PW_FLAGS) in its per-frame code
         "wram": [0xD780],
@@ -65,6 +72,9 @@ ROM_PROFILES = {
             "MENU": 0xC911, "MENU_END": 24,             # the grid position of END
             "SRAM": 0xA000, "SRAM_ENABLE": 0x0000,
             "SIG_1": 0xB0, "SIG_2": 0xB1, "SUM_XOR": 0xA5,
+            "QUEUE": 0xDD00,
+            "WRITER": 0x0301, "WRITER_END": 0x031A,
+            "DMA": 0xFF80, "AFTER_DMA": 0x0C7E,         # the VBlank handler's next call is the DMA; this is after it
             "PF_PENDING": 0xD780,       # WRAM the game never names or uses; the boot clears it
         },
     },
@@ -91,22 +101,28 @@ def file_offset(bank, address):
 
 
 def assemble(profile, source=None):
-    """(bank 0 code, bank 3 code, labels), from bb1save.asm or the given source."""
+    """(round save, tile drawing, bank 3 code, labels), with bb1save.asm or the given source."""
     text = source if source is not None else open(os.path.join(HERE, "bb1save.asm")).read()
     if text.count(PF_MARKER) != 1:
         raise SystemExit("bb1save.asm needs exactly one PF_ORG section")
     first, second = text.split(PF_MARKER)
+    tiles = open(os.path.join(HERE, "bb1tiles.asm")).read()
     consts = "\n".join(f"{k:<12} = ${v:04X}" for k, v in profile["consts"].items()) + "\n"
     head = f"; ==== generated from the ROM profile: {profile['name']} ====\n" + consts
-    code0, labels0, _ = asm.assemble(head + f"SAVE_ORG     = ${profile['save_org']:04X}\n" + first,
-                                     org=profile["save_org"])
-    if labels0["save_end"] - profile["save_org"] != len(code0):
-        raise SystemExit("assembled size does not match the bank 0 labels")
-    shared = "".join(f"{k} = ${labels0[k]:04X}\n" for k in ("sram_on", "sram_off"))
-    code3, labels3, _ = asm.assemble(head + shared + second, org=profile["pf_org"])
-    if labels3["pf_end"] - profile["pf_org"] != len(code3):
-        raise SystemExit("assembled size does not match the bank 3 labels")
-    return code0, code3, {**labels0, **labels3}
+
+    def section(code, org, start, end):
+        data, labels, _ = asm.assemble(head + code, org=org)
+        if labels[start] != org or labels[end] - org != len(data):
+            raise SystemExit(f"assembled size does not match the labels of {start}")
+        return data, labels
+
+    save, labels = section(f"SAVE_ORG     = ${profile['save_org']:04X}\n" + first, profile["save_org"], "save_round", "save_end")
+    if labels["save_end"] > profile["tiles_org"]:
+        raise SystemExit("the round save runs into the tile code")
+    draw, labels_t = section(tiles, profile["tiles_org"], "draw_tiles", "draw_tiles_end")
+    shared = "".join(f"{k} = ${labels[k]:04X}\n" for k in ("sram_on", "sram_off"))
+    screen, labels3 = section(shared + second, profile["pf_org"], "pf_init", "pf_end")
+    return save, draw, screen, {**labels, **labels_t, **labels3}
 
 
 def place(rom, original, bank, org, padding, code, what, say):
@@ -120,15 +136,16 @@ def place(rom, original, bank, org, padding, code, what, say):
     say(f"injected {len(code)} bytes at bank {bank} ${org:04X} ({what})")
 
 
-def patch(rom_bytes, verbose=True, source=None):
+def patch(rom_bytes, verbose=True, source=None, color=False):
     rom = bytearray(rom_bytes)
     profile = load_profile(rom_bytes)
     say = print if verbose else (lambda *a, **k: None)
     say(f"ROM: {profile['name']}")
 
-    code0, code3, labels = assemble(profile, source)
-    place(rom, rom_bytes, 0, profile["save_org"], profile["save_padding"], code0, "round save", say)
-    place(rom, rom_bytes, profile["pf_bank"], profile["pf_org"], profile["pf_padding"], code3,
+    save, draw, screen, labels = assemble(profile, source)
+    place(rom, rom_bytes, 0, profile["save_org"], profile["save_padding"], save, "round save", say)
+    place(rom, rom_bytes, 0, profile["tiles_org"], profile["save_padding"], draw, "tile drawing", say)
+    place(rom, rom_bytes, profile["pf_bank"], profile["pf_org"], profile["pf_padding"], screen,
           "PASSWORD screen", say)
 
     for w in profile["wram"]:
@@ -147,6 +164,10 @@ def patch(rom_bytes, verbose=True, source=None):
         if rom_bytes[at] != was:
             raise SystemExit(f"header byte {at:#05x} is {rom_bytes[at]:#04x}, expected {was:#04x}")
         rom[at] = now
+    if color:
+        from colorize import colorize
+        rom = bytearray(colorize(bytes(rom), labels["draw_tiles"]))
+        say(f"added the colors: {len(rom) // 1024} KB")
     rom[OFF_HDR_SUM] = header_checksum(rom)
     g = global_checksum(rom)
     rom[OFF_GLOBAL_SUM], rom[OFF_GLOBAL_SUM + 1] = g >> 8, g & 0xFF
@@ -159,9 +180,10 @@ def main():
     ap.add_argument("rom", help="stock Bubble Bobble ROM")
     ap.add_argument("-o", "--output", help="patched ROM to write")
     ap.add_argument("--ips", help="IPS patch to write")
+    ap.add_argument("--color", action="store_true", help="the color version")
     args = ap.parse_args()
     original = open(args.rom, "rb").read()
-    patched = patch(original)
+    patched = patch(original, color=args.color)
     if args.output:
         open(args.output, "wb").write(patched)
         print(f"wrote {args.output}  (md5 {hashlib.md5(patched).hexdigest()})")

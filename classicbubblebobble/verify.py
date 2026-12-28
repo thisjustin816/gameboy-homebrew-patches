@@ -224,6 +224,9 @@ def footprint(stock, patched):
         f = bank * P.BANK_SIZE + address - P.BANK_SIZE if bank else address
         allowed |= set(range(f, f + 3))
     allowed |= set(SV["header"]) | {0x14D, 0x14E, 0x14F}
+    allowed |= {at + k for places, *_ in P.COLORS for at in places for k in range(8)}
+    allowed |= {at + k for at in P.POINTS for k in range(64)}
+    allowed |= {at + 1 for at in range(*P.POINTS_FRAMES) if s[at] in P.POINTS_TILES and s[at + 1] == P.BLACK_POINTS}
     header_ok = all(p[a] == now for a, (_, now) in SV["header"].items())
     untouched = s[0x100:0x147] == p[0x100:0x147] and s[0x148] == p[0x148] and s[0x14A:0x14D] == p[0x14A:0x14D]
     check(len(p) == len(s) and header_ok and untouched and P.header_checksum(p) == p[0x14D],

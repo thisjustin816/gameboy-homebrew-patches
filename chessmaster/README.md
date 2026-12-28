@@ -115,7 +115,7 @@ python3 patch.py "Chessmaster, The (USA) (Rev 1).gb" -o "Chessmaster, The (USA) 
 `patch.py` refuses any ROM whose md5 it doesn't know, checks every byte it
 replaces and that the space the new code goes into is unused, and rebuilds the
 same IPS. The fixes are in `cmfix.asm`, assembled by
-[`common/asm.py`](../common/asm.py).
+[`common/asm.py`](https://github.com/thisjustin816/gb-patch-tools/blob/main/asm.py).
 
 ## How it was tested
 
