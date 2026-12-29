@@ -10,7 +10,7 @@ not included here. Its credits are hacking by Zed, and translating by Google and
 Bing Translate with help from Seihen, with a Quick Picross suggestion from
 KingMike. Zed was not involved in this patch.
 
-This patch is numbered v1.1 because it builds on Zed's v1.0. It is a separate
+This patch started at v1.1 because it builds on Zed's v1.0. It is a separate
 add-on, not a new version from Zed.
 
 - Game: Picross 2 (Japan) (SGB Enhanced) with Zed's English translation v1.0 applied, 512 KB
@@ -19,7 +19,7 @@ add-on, not a new version from Zed.
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `Picross2-text-fixes.ips` | Revises 49 messages, 111 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `fc44d90f9f6b2cfd4b6be4509b5a2f09` |
+| `Picross2-text-fixes.ips` | Revises 51 messages, 111 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `d3d650e28099bc7c0e078a3f0603efcd` |
 
 Apply Zed's IPS to the Japanese ROM first, then this patch to the result. The
 patch does not work on the Japanese ROM. The two md5s are the same translation:
@@ -42,7 +42,9 @@ else than the Japanese:
 | How to Play | You can mark boxes you think are clear with an "×". | Put an "×" on any box you shouldn't chisel. They make good clues. |
 | Hints | The answers for that combination will be shown. | Every answer in that row and column will be shown. |
 | Wario's Picross rules | Use all the clues to solve the puzzle. | You'll have to find all the clues on your own. |
+| How to Play and Wario's rules | So good luck! | Now, good luck! |
 | Extra puzzle | Oh no! One more puzzle! | This stage has... one more puzzle! |
+| Stage clear | This stage is clear. | You cleared this stage! |
 | Quick Picross unlocked | It's time for Quick Picross. | Next up, the nail-biting Quick Picross. |
 | Stage 4 unlocked | you will have 90 minutes in total for each puzzle | you have 90 minutes for all 4 pieces |
 | Stage 7 unlocked | There's no celebrating until all 4 pieces are solved. | Solving one of the 4 pieces gets no fanfare. You'll have a bit less to go on |
@@ -76,29 +78,31 @@ draws all 111 changed captions on the reveal screen of one Easy Picross puzzle,
 checks that each stays inside its frame, and checks that the other 99 captions
 are the same and that the CONFIG screen differs only in one line.
 
-All 339 checks passed on the build above with the checksum-repaired translation.
+All 341 checks passed on the build above with the checksum-repaired translation.
 The script jumps to most screens by writing to the game's memory. A separate
 comparison with the Japanese ROM matched all 454 Quick Picross puzzles in order.
 
 I solved the first Easy puzzle in Zed's translation and started the patched game
 with a copy of that save. It showed the same picture, caption, and time.
 
-Before the last two tutorial fixes and the Wario 5-09 edit, a PyBoy run used button presses to go through How to Play, Easy,
+A PyBoy run on an earlier build, before the last tutorial and stage-clear wording
+and the Wario 5-09 edit, used button presses to go through How to Play, Easy,
 all ten stages each for Mario and Wario, the extra puzzles, and all three
 Quick Picross volumes for each character. The script read the puzzle solutions
 from memory and used emulator checkpoints to find routes and retry inputs.
 Both endings played through the credits. The save slot then read `COMPLETE!!!`.
 
-On that earlier build I checked startup and menu transitions in PyBoy and Press Any's SameBoy
-bridge with a new file, a used file, unreadable save data, and a completed
-file. The screen check reported `READY` after review of 22 transitions
-across 28,730 frames. Super Game Boy mode and a cartridge remain untested.
+On the build above I checked startup and menu transitions in PyBoy and Press Any's
+SameBoy bridge with a new file, a used file, unreadable save data, and a file
+marked complete by editing its save. In PyBoy I also watched How to Play, Wario's rules, and two of the stage-clear
+sequences. The screen check reported `READY` after review of 45 transitions across
+61,572 frames. Super Game Boy mode and a cartridge remain untested.
 
 ## Building
 
 ```
-python3 patch.py Picross2-English.gb -o "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.1].gb" --ips Picross2-text-fixes.ips
-python3 verify.py Picross2-English.gb "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.1].gb"
+python3 patch.py Picross2-English.gb -o "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.2].gb" --ips Picross2-text-fixes.ips
+python3 verify.py Picross2-English.gb "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.2].gb"
 ```
 
 `text.py` holds the old and new wording of everything the patch rewrites.

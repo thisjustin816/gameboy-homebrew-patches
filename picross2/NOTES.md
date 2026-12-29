@@ -41,6 +41,7 @@ broadly agrees with the messages. It does not cover the Quick Picross phrases.
 | `0x720d` | 『ヒントをつかう?』で はい を せんたくすると ヒントの ルーレットが まわります。 | To get hints select Yes at the (With Hint?) box. | To get a hint, select YES in the "With Hint?" box. | Nintendo's Mario's Picross |
 | `0x729d` | さいしょは うえのカーソル | First the top | First the top, | Punctuation |
 | `0x72d9` | すると とまったところの たてと よこのマスの こたえ が すべて わかります。 | The answers for that combination will be shown. | Every answer in that row and column will be shown. |  |
+| `0x732b` | それでは がんばってください。 | So good luck! | Now, good luck! |  |
 | `0x7646` | ワリオのピクロスでは ちょっとルールが ちがいます。 | Wario's Picross has different rules. | Wario's rules are a bit different. |  |
 | `0x767c` | まず、まちがったところを けずっても そのまちがいを おしえてくれません。 | First,you won't be told if you make a mistake. | First, you won't be told if you make a mistake. | Punctuation |
 | `0x76c8` | ですから ミスをしても じかんが へることは ありません。 | Mistakes won't reduce remaining time. | So mistakes won't reduce your time. |  |
@@ -49,18 +50,19 @@ broadly agrees with the messages. It does not cover the Quick Picross phrases.
 | `0x7778` | あ、 それから・・・・・ | Oh, also... | Oh, one more thing... |  |
 | `0x7792` | せいげんじかんなしで じっくりパズルを たのしみたいひとは | If you enjoy playing carefully | If you'd rather solve at your own pace, | Dictionary |
 | `0x77ce` | 『せってい』で せいげんじかん "なし" をせんたくしてください。 | select Time Limit OFF in the config screen. | turn TIME LIMIT OFF on the CONFIG screen. | The menu's own labels |
+| `0x7818` | それでは がんばってね! | So good luck!!! | Now, good luck!!! |  |
 | `0x7836` | このステージには | Oh no! | This stage has... |  |
 | `0x784a` | もう1つ もんだいがあります! | One more puzzle! | one more puzzle! |  |
 | `0x7882` | デキルあなたにもう1もん! | Only one more! | One more for a pro! |  |
-| `0x78d8` | このステージは みごとクリアされました。 つぎのステージへ すすんでね。 | This stage is clear. Go to the next stage. | Nicely done! This stage is clear. Go to the next stage. |  |
+| `0x78d8` | このステージは みごとクリアされました。 つぎのステージへ すすんでね。 | This stage is clear. Go to the next stage. | Nicely done! You cleared this stage! Go to the next stage. |  |
 | `0x7922` | このステージのもんだいは すべてクリアされました。 つぎのステージへ すすんでね。 | This stage is clear. Go to the next stage. | You cleared every puzzle! Go to the next stage. |  |
 | `0x7976` | おっと それから・・・・ | Also... | Whoops, one more thing... |  |
 | `0x79c8` | ちょっとイジワルですが ちょうせんしてみてください。 | It can be hard but please try. | It's a bit nasty, but give it a try. |  |
-| `0x7a00` | このステージは みごとクリアされました。 | This stage is all clear. | Nicely done! This stage is clear. |  |
+| `0x7a00` | このステージは みごとクリアされました。 | This stage is all clear. | Nicely done! You cleared this stage! |  |
 | `0x7a2a` | さて、つぎは はらはらどきどきの クイックピクロスです。 | It's time for Quick Picross. | Next up, the nail-biting Quick Picross. |  |
 | `0x7a64` | これまでとは ちょっとちがいますよ! | Think fast and... | A bit different: solve Japanese letters to spell English phrases! | Rewritten for this patch |
 | `0x7a9a` | このステージのもんだいは すべてクリアされました。 | This stage is all clear. | You cleared every puzzle! |  |
-| `0x7ace` | みごとクイックピクロスは クリアされました。 | Quick Picross is cleared. | Nicely done! Quick Picross is clear. |  |
+| `0x7ace` | みごとクイックピクロスは クリアされました。 | Quick Picross is cleared. | Nicely done! You cleared Quick Picross! |  |
 | `0x7afc` | ステージ4からは せいげんじかんが ぜんぶあわせて 90ぷん になります。 | From stage 4 and on you will have 90 minutes | From stage 4 on, you have 90 minutes | Players' descriptions |
 | `0x7b48` | じょうずに じかんを つかって クリアしてね。 | in total for each puzzle. | for all 4 pieces. Use them well! | Players' descriptions |
 | `0x7b78` | さて、つぎは、ふたたび いらいらどきどきの クイックピクロスです。 | Here's more exciting Quick Picross action. | Next up, more maddening, nail-biting Quick Picross. |  |
