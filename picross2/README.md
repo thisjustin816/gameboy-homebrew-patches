@@ -10,6 +10,9 @@ not included here. Its credits are hacking by Zed, and translating by Google and
 Bing Translate with help from Seihen, with a Quick Picross suggestion from
 KingMike. Zed was not involved in this patch.
 
+This patch is numbered v1.1 because it builds on Zed's v1.0. It is a separate
+add-on, not a new version from Zed.
+
 - Game: Picross 2 (Japan) (SGB Enhanced) with Zed's English translation v1.0 applied, 512 KB
 - Stock md5: `34bc051c58166d7bd1fc2540870edfdb`
 - Stock md5: `6d5ce8847acd4a27190e32207859f467`
@@ -94,8 +97,8 @@ across 28,730 frames. Super Game Boy mode and a cartridge remain untested.
 ## Building
 
 ```
-python3 patch.py Picross2-English.gb -o "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.0].gb" --ips Picross2-text-fixes.ips
-python3 verify.py Picross2-English.gb "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.0].gb"
+python3 patch.py Picross2-English.gb -o "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.1].gb" --ips Picross2-text-fixes.ips
+python3 verify.py Picross2-English.gb "Picross 2 (Japan) (SGB Enhanced) [T-En by Zed v1.0] [Text fixes by thisJUSTin816 v1.1].gb"
 ```
 
 `text.py` holds the old and new wording of everything the patch rewrites.
