@@ -32,9 +32,9 @@ broadly agrees with the messages. It does not cover the Quick Picross phrases.
 | `0x6e51` | ヒント にして フィールドにあるマスを けずっていきます。 | hint at a secret picture. | are clues for which boxes to chisel. |  |
 | `0x6eb3` | フィールドのなかに かくされた え がかんせいします。 (アルファベットの"N") | and the picture is shown. (the letter N) | and the hidden picture appears. (the letter N) |  |
 | `0x6f95` | たとえば この『5』は | For example 5 | For example, 5 | Punctuation |
-| `0x6faf` | たてに れんぞくして 5マス けずることを しめしています。 | shows to chisel 5 boxes vertically. | means to chisel 5 boxes vertically. | Wording |
+| `0x6faf` | たてに れんぞくして 5マス けずることを しめしています。 | shows to chisel 5 boxes vertically. | means chisel 5 in a column with no gaps. | Wording |
 | `0x704d` | たとえば この『3』と『1』は | this one is 3 and 1 | This one is 3 and 1, | Punctuation |
-| `0x706d` | ひだりから3マスけずり さらに はなれた ところを1マスけずる ことを しめしています。 | so you must chisel 3 boxes in a row then 1 box. | so you must chisel 3 boxes in a row, a gap, then 1 box. | Nintendo's Mario's Picross |
+| `0x706d` | ひだりから3マスけずり さらに はなれた ところを1マスけずる ことを しめしています。 | so you must chisel 3 boxes in a row then 1 box. | so you must chisel 3 in a row, skip at least 1, then chisel 1. | Nintendo's Mario's Picross |
 | `0x70cb` | もんだいには せいげんじかん が あります。それまでに え をかんせいできないと | If you don't solve the puzzle in time,it's | If you don't solve the puzzle in time, it's | Punctuation |
 | `0x7175` | ですから あわてないで しんちょうに・・・。 | But try not to panic! | So don't panic. Be careful... |  |
 | `0x71a5` | けずってはいけないマスが わかったら『×』のしるしを つけておくと てがかり が ふえて べんりです。 | You can mark boxes you think are clear with an "×". | Put an "×" on any box you shouldn't chisel. They make good clues. |  |
@@ -181,7 +181,7 @@ and the picture that nothing else confirms.
 | Wario 5-06 | かん | limit | allowed | Seihen and the guide |
 | Wario 5-07 | せい | helps to | by the | Seihen and the guide |
 | Wario 5-08 | げん | promote | limit, | Seihen and the guide |
-| Wario 5-09 | おわり | brain | an end to | Seihen and the guide |
+| Wario 5-09 | おわり | brain | we end | Seihen and the guide |
 | Wario 5-10 | なやむ | growth. | the agony. | Seihen and the guide |
 | Wario 6-01 | みんな、せがたかいなあ | Pick me! | You're all so tall! | Seihen |
 | Wario 6-02 | よしスーパーキノコで | super mushroom | Super Mushroom! |  |

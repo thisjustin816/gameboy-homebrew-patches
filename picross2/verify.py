@@ -329,7 +329,7 @@ def main():
         for address, (_, new) in text.MESSAGES.items():
             if address in addresses:
                 old = P.read_codes(stock, P.file_offset(PROFILE["message_bank"], address))
-                codes = P.encode(new, P.MESSAGE_CODES)
+                codes = P.message_codes(address, new)
                 seen = (message_seen(stock, before, old), message_seen(patched, after, codes),
                         not message_seen(patched, before, codes))
                 check(f"{name} {new.split(chr(10))[-1].strip()!r}", all(seen), "" if all(seen) else str(seen))

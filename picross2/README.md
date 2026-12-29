@@ -16,14 +16,14 @@ KingMike. Zed was not involved in this patch.
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `Picross2-text-fixes.ips` | Revises 49 messages, 111 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `e5dbeb213e03e446ab680fa2a98e4afa` |
+| `Picross2-text-fixes.ips` | Revises 49 messages, 111 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `fc44d90f9f6b2cfd4b6be4509b5a2f09` |
 
 Apply Zed's IPS to the Japanese ROM first, then this patch to the result. The
 patch does not work on the Japanese ROM. The two md5s are the same translation:
 the first is the ROM that Zed's IPS makes, and the second has its global
 checksum repaired. The patch writes both checksum bytes, so either copy
-gives the same result. I tested the repaired copy and checked that changing
-the checksum made no difference. I didn't have the unrepaired copy to test.
+gives the same result. I applied Zed's original IPS to the Japanese ROM and tested
+both versions of the translation. The patched ROMs matched byte for byte.
 
 To keep your progress, back up your save and rename a copy to match the new ROM.
 
@@ -35,7 +35,7 @@ else than the Japanese:
 
 | Where | Before | After |
 |---|---|---|
-| How to Play | 3 boxes in a row then 1 box | 3 boxes in a row, a gap, then 1 box |
+| How to Play | 3 boxes in a row then 1 box | 3 in a row, skip at least 1, then chisel 1 |
 | How to Play | You can mark boxes you think are clear with an "×". | Put an "×" on any box you shouldn't chisel. They make good clues. |
 | Hints | The answers for that combination will be shown. | Every answer in that row and column will be shown. |
 | Wario's Picross rules | Use all the clues to solve the puzzle. | You'll have to find all the clues on your own. |
@@ -80,13 +80,13 @@ comparison with the Japanese ROM matched all 454 Quick Picross puzzles in order.
 I solved the first Easy puzzle in Zed's translation and started the patched game
 with a copy of that save. It showed the same picture, caption, and time.
 
-A separate PyBoy run used button presses to go through How to Play, Easy,
+Before the last two tutorial fixes and the Wario 5-09 edit, a PyBoy run used button presses to go through How to Play, Easy,
 all ten stages each for Mario and Wario, the extra puzzles, and all three
 Quick Picross volumes for each character. The script read the puzzle solutions
 from memory and used emulator checkpoints to find routes and retry inputs.
 Both endings played through the credits. The save slot then read `COMPLETE!!!`.
 
-I checked startup and menu transitions in PyBoy and Press Any's SameBoy
+On that earlier build I checked startup and menu transitions in PyBoy and Press Any's SameBoy
 bridge with a new file, a used file, unreadable save data, and a completed
 file. The screen check reported `READY` after review of 22 transitions
 across 28,730 frames. Super Game Boy mode and a cartridge remain untested.

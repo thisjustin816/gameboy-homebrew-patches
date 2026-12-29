@@ -315,6 +315,17 @@ def message_pointers(rom, profile):
     return found
 
 
+def message_codes(address, message):
+    """The 3-and-1 example has four lines. Use tighter pairs on its longest line."""
+    if address == 0x706D:
+        first, longest, last = message[1:].split("\n")
+        tight = {k: v for k, v in CAPTION_CODES.items() if v not in PAIR_CODES}
+        tight[" "] = THIN_SPACE
+        return [LINE, *encode(first, MESSAGE_CODES), LINE, *encode(longest, tight),
+                LINE, *encode(last, MESSAGE_CODES)]
+    return encode(message, MESSAGE_CODES)
+
+
 def patch_messages(rom, profile, say):
     pointers = message_pointers(rom, profile)
     bank = profile["message_bank"]
@@ -326,7 +337,7 @@ def patch_messages(rom, profile, say):
             raise SystemExit(f"message {address:#06x}: expected {old!r}, found {decode(codes)!r}")
         if address not in pointers:
             raise SystemExit(f"message {address:#06x} has no pointer")
-        tail.replace(start, 2 * len(codes) + 2, pack(encode(new, MESSAGE_CODES)) + b"\xFF\xFF", pointers[address])
+        tail.replace(start, 2 * len(codes) + 2, pack(message_codes(address, new)) + b"\xFF\xFF", pointers[address])
     tail.finish()
     say(f"{len(text.MESSAGES)} messages")
 
