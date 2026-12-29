@@ -21,7 +21,9 @@ KingMike. Zed was not involved in this patch.
 Apply Zed's IPS to the Japanese ROM first, then this patch to the result. The
 patch does not work on the Japanese ROM. The two md5s are the same translation:
 the first is the ROM that Zed's IPS makes, and the second has its global
-checksum repaired. Both give the same patched ROM.
+checksum repaired. The patch writes both checksum bytes, so either copy
+gives the same result. I tested the repaired copy and checked that changing
+the checksum made no difference. I didn't have the unrepaired copy to test.
 
 To keep your progress, back up your save and rename a copy to match the new ROM.
 
@@ -76,8 +78,18 @@ The script jumps to most screens by writing to the game's memory. A separate
 comparison with the Japanese ROM matched all 454 Quick Picross puzzles in order.
 
 I solved the first Easy puzzle in Zed's translation and started the patched game
-with a copy of that save. It showed the same picture, caption, and time. A full
-playthrough, Super Game Boy mode, and a cartridge remain untested.
+with a copy of that save. It showed the same picture, caption, and time.
+
+A separate PyBoy run used button presses to go through How to Play, Easy,
+all ten stages each for Mario and Wario, the extra puzzles, and all three
+Quick Picross volumes for each character. The script read the puzzle solutions
+from memory and used emulator checkpoints to find routes and retry inputs.
+Both endings played through the credits. The save slot then read `COMPLETE!!!`.
+
+I checked startup and menu transitions in PyBoy and Press Any's SameBoy
+bridge with a new file, a used file, unreadable save data, and a completed
+file. The screen check reported `READY` after review of 22 transitions
+across 28,730 frames. Super Game Boy mode and a cartridge remain untested.
 
 ## Building
 
