@@ -37,7 +37,7 @@ broadly agrees with the messages. It does not cover the Quick Picross phrases.
 | `0x706d` | ひだりから3マスけずり さらに はなれた ところを1マスけずる ことを しめしています。 | so you must chisel 3 boxes in a row then 1 box. | so you must chisel 3 boxes in a row, a gap, then 1 box. | Nintendo's Mario's Picross |
 | `0x70cb` | もんだいには せいげんじかん が あります。それまでに え をかんせいできないと | If you don't solve the puzzle in time,it's | If you don't solve the puzzle in time, it's | Punctuation |
 | `0x7175` | ですから あわてないで しんちょうに・・・。 | But try not to panic! | So don't panic. Be careful... |  |
-| `0x71a5` | けずってはいけないマスが わかったら『×』のしるしを つけておくと てがかり が ふえて べんりです。 | You can mark boxes you think are clear with an "×". | Mark boxes you shouldn't chisel with an "×". They make good clues. |  |
+| `0x71a5` | けずってはいけないマスが わかったら『×』のしるしを つけておくと てがかり が ふえて べんりです。 | You can mark boxes you think are clear with an "×". | Put an "×" on any box you shouldn't chisel. They make good clues. |  |
 | `0x720d` | 『ヒントをつかう?』で はい を せんたくすると ヒントの ルーレットが まわります。 | To get hints select Yes at the (With Hint?) box. | To get a hint, select YES in the "With Hint?" box. | Nintendo's Mario's Picross |
 | `0x729d` | さいしょは うえのカーソル | First the top | First the top, | Punctuation |
 | `0x72d9` | すると とまったところの たてと よこのマスの こたえ が すべて わかります。 | The answers for that combination will be shown. | Every answer in that row and column will be shown. |  |
@@ -147,6 +147,8 @@ and the picture that nothing else confirms.
 | Mario 9-04 | うんそうやさん | delivery man | mover |  |
 | Mario 9-06 | けんぽうか | karate | kung fu fighter | Dictionary |
 | Mario 9-10 | おれたちをみてくれ | musclemen | Look at us! |  |
+| Mario 10-04 | ペガサス | pegasus | Pegasus | Proper name |
+| Mario 10-07 | ケルベロス | cerberus | Cerberus | Proper name |
 | Mario 10-10 | おうごんのマスク | golden mask | King Tut's mask |  |
 | Wario 1-02 | ペンキぬり | painting | house painting |  |
 | Wario 1-03 | ちこく、ちこく! | I'm late! | I'm late, I'm late! |  |
@@ -168,6 +170,7 @@ and the picture that nothing else confirms.
 | Wario 4-04 | なつのひのうみ | sailing | summer sea |  |
 | Wario 4-05 | きりのロンドン | London | London fog |  |
 | Wario 4-06 | みずうみのふうけい | lakeshore | lakeside view |  |
+| Wario 4-07 | アルペンホルン | Alphorn | alphorn | Common noun |
 | Wario 4-08 | かさをさすおんな | umbrella woman | under a parasol |  |
 | Wario 4-10 | わかれのきてき | goodbye | farewell | Dictionary |
 | Wario 5-01 | なん | Solving | With tough | Seihen and the guide |

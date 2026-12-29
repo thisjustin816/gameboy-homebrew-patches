@@ -16,15 +16,14 @@ KingMike. Zed was not involved in this patch.
 
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
-| `Picross2-text-fixes.ips` | Revises 49 messages, 108 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `7ffd1b8a24e5a6b5cde0c493a0f2ec2d` |
+| `Picross2-text-fixes.ips` | Revises 49 messages, 111 of the 210 picture captions, and one line on the CONFIG screen. Restores the Japanese Quick Picross puzzles, which now spell 30 new English phrases, and the shop curtain behind them. | `e5dbeb213e03e446ab680fa2a98e4afa` |
 
 Apply Zed's IPS to the Japanese ROM first, then this patch to the result. The
 patch does not work on the Japanese ROM. The two md5s are the same translation:
 the first is the ROM that Zed's IPS makes, and the second has its global
 checksum repaired. Both give the same patched ROM.
 
-The picture puzzles and the save format are unchanged, so an existing save keeps
-working: rename it to match the new ROM.
+To keep your progress, back up your save and rename a copy to match the new ROM.
 
 ## What changes
 
@@ -35,6 +34,7 @@ else than the Japanese:
 | Where | Before | After |
 |---|---|---|
 | How to Play | 3 boxes in a row then 1 box | 3 boxes in a row, a gap, then 1 box |
+| How to Play | You can mark boxes you think are clear with an "×". | Put an "×" on any box you shouldn't chisel. They make good clues. |
 | Hints | The answers for that combination will be shown. | Every answer in that row and column will be shown. |
 | Wario's Picross rules | Use all the clues to solve the puzzle. | You'll have to find all the clues on your own. |
 | Extra puzzle | Oh no! One more puzzle! | This stage has... one more puzzle! |
@@ -46,7 +46,8 @@ else than the Japanese:
 kung fu, and "date" for an arranged marriage meeting. Others lost a detail or a
 joke: "Game Boy" is now "You, right now!", and the ten captions of Wario stage 6
 tell its two comic strips again. Issun-boshi, Kintaro, and Momotaro keep their
-Japanese names, as Urashima Taro already did.
+Japanese names, as Urashima Taro already did. Pegasus and Cerberus get capitals.
+The instrument is an alphorn.
 
 **Quick Picross.** The Japanese phrases are puns that open like a well-known
 saying, song, or title and end as something else. The translation replaced the
@@ -66,13 +67,17 @@ each one rests on. No native speaker has reviewed them.
 Picross rules, the extra-puzzle messages, and all 20 stage-clear sequences, and
 compares the pixels of every changed message with the game's font. It chisels
 every puzzle of all 30 phrases and reads the finished lines off the screen. It
-draws all 108 changed captions on the reveal screen of one Easy Picross puzzle,
-checks that each stays inside its frame, and checks that the other 102 captions
+draws all 111 changed captions on the reveal screen of one Easy Picross puzzle,
+checks that each stays inside its frame, and checks that the other 99 captions
 are the same and that the CONFIG screen differs only in one line.
 
-The script jumps to most of these screens by writing to the game's memory, and
-nobody has played the patched game from start to finish. It has not been
-tested in Super Game Boy mode or on a cartridge.
+All 339 checks passed on the build above with the checksum-repaired translation.
+The script jumps to most screens by writing to the game's memory. A separate
+comparison with the Japanese ROM matched all 454 Quick Picross puzzles in order.
+
+I solved the first Easy puzzle in Zed's translation and started the patched game
+with a copy of that save. It showed the same picture, caption, and time. A full
+playthrough, Super Game Boy mode, and a cartridge remain untested.
 
 ## Building
 
