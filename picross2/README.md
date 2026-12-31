@@ -28,6 +28,9 @@ checksum repaired. The patch writes both checksum bytes, so either copy
 gives the same result. I applied Zed's original IPS to the Japanese ROM and tested
 both versions of the translation. The patched ROMs matched byte for byte.
 
+This folder has v1.2. Version 1.3, which adds the Super Game Boy's colors on a Game Boy Color, is in
+[picross-patches](https://github.com/thisjustin816/picross-patches). It includes these text fixes.
+
 To keep your progress, back up your save and rename a copy to match the new ROM.
 
 ## What changes
