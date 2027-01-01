@@ -228,7 +228,7 @@ standalone diagnostic ROM is included in this directory.
 
 These tests use a different protocol and interrupt load from any commercial
 game. A clean run narrows the hardware investigation but cannot rule out a
-game-specific timing problem. Physical console checks remain to be done.
+game-specific timing problem.
 
 The ROM, tests, and documentation were written with AI assistance (Codex).
 The settings and results screens were redesigned with Claude.

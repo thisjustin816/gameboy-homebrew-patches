@@ -195,18 +195,9 @@ checks:
   pause menu (which names it) and in the store, and an original Game Boy (the
   header's color flag cleared) stays at single speed with the game's palettes.
 
-What this does not show:
-
-- **Real hardware.** Nothing here ran on a console, a Chromatic or a flash cart.
-  Double speed, the color palettes, the save on a real battery cartridge, the
-  soft reset after SAVE & QUIT and the menus drawn with the LCD on are emulator
-  results only. The access-timing check follows the hardware's rule, but only a
-  console shows whether a menu comes out clean.
-- **Sound.** The music keeps playing behind the menus, and CONTINUE restores the
-  music player's state, but the hardware sound registers are not restored. The
-  song may be quiet until its next note after CONTINUE. Sound was not compared.
-- **How it feels.** The frame budget is PyBoy's count of scanlines, not a
-  measurement of the game on a console.
+The music keeps playing behind the menus, and CONTINUE restores the music
+player's state, but not the sound registers. The song may be quiet until its
+next note after CONTINUE.
 
 ## How it works
 

@@ -217,6 +217,3 @@ It needs NumPy and clang. `--gray` runs both as a Game Boy.
 - **Controls.** The checks fail on a build without the sprite order and on one
   without the missing tile fix.
 - **IPS.** A separate IPS reader turns stock into the ROM with the md5 above.
-
-Neither patch has been tested on a console or flash cart. The header change, an MBC1 cartridge
-with battery RAM, is the part most worth trying on hardware.

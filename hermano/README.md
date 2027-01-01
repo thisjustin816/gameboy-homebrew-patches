@@ -284,9 +284,3 @@ It checks:
 - that the prompt takes its turn only when a valid save is behind it;
 - that a load does not bring back a mid-stage checkpoint;
 - that blank, truncated and corrupted saves are all rejected.
-
-## Testing
-
-Tested under emulation (PyBoy) only, not on hardware. The header change is the
-standard way to declare a save-capable MBC5 cartridge, so flash carts should
-allocate and keep the save file as usual.

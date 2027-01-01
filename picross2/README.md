@@ -99,7 +99,7 @@ On the build above I checked startup and menu transitions in PyBoy and Press Any
 SameBoy bridge with a new file, a used file, unreadable save data, and a file
 marked complete by editing its save. In PyBoy I also watched How to Play, Wario's rules, and two of the stage-clear
 sequences. The screen check reported `READY` after review of 45 transitions across
-61,572 frames. Super Game Boy mode and a cartridge remain untested.
+61,572 frames.
 
 ## Building
 

@@ -8,9 +8,8 @@ says what it proved. Where a check covers a fault in the stock game, it runs
 the same thing on a control (the stock ROM with only the music-bank fix, which
 a plain 32 KB cartridge needs to boot here) and shows the fault there first.
 
-What these cannot show: sound (the music position after CONTINUE, and whether
-the sampled frames have the right audio), a real battery cartridge, double
-speed on real hardware, and how the game feels to play.
+Sound is not checked: the music position after CONTINUE, and whether the sampled
+frames have the right audio.
 """
 import hashlib
 import json

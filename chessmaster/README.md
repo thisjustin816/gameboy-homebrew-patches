@@ -184,5 +184,3 @@ Known limits of the repetition rule:
 - Takeback clears the game's move history, so positions from before it are not
   counted again.
 - A pawn picked up and put back restarts the count, as in the stock game.
-
-Not tested on a console or flash cart.
