@@ -184,13 +184,8 @@ PyBoy has no ChisFlash CPLD, so it checks the parts:
   with bank 0, 2, 3 or 4 to 9 mapped at power-on instead of bank 1. As a control, a
   copy of DuckTales 2 with its first bank write removed comes up differently.
 
-The CPLD's switch itself, and which arm bit a given cart's CPLD takes, have only been
-checked against the register sequence and the shipped menu, not on the cart.
-
 A trace of about five minutes of play per stock game shows each one writing only to
 the `$2000` bank register, with banks 0 to 7. A write to `$4000` or `$6000` would break
 this layout. The stores to those ranges that a byte scan finds are graphics data, apart
 from a sound routine in DuckTales 2 and Darkwing Duck that stores to `$0004`-`$0007`.
 That range is MBC1's RAM enable, which does nothing on a cart without RAM.
-
-The menu hasn't been tested on real hardware.

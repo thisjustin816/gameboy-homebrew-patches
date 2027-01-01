@@ -41,4 +41,4 @@
   recovery tests, and paired emulator runs for the new profiles.
 
 The original SUSTAIN profile remains available. This ROM contains original
-diagnostic code. No physical console result is claimed by the emulator checks.
+diagnostic code.

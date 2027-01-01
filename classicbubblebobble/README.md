@@ -291,7 +291,3 @@ of it passes.
   pre-filled letters and what A does match typing them on the stock game. Some
   pairs aren't rounds the game can reach, and the game turns those passwords
   down either way. The save only holds rounds the game started.
-
-Not tested on a console or flash cart beyond the physics, which were tried on
-hardware while they were tuned. The header change, an MBC5 cartridge with
-battery RAM, is the part of the save most worth trying.

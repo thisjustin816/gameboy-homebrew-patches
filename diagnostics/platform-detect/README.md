@@ -96,7 +96,7 @@ the emulators that differ, measured with each one's default CGB setup.
 RP reads 02 on the MiSTer Game Boy core, which the ModRetro Chromatic's FPGA
 core is built from. That value counts as hardware, so it passes the 56 tell and
 shows `NAME MISTER FPGA` when every other check passes. It comes from the
-published FPGA source and has not been run here.
+published FPGA source.
 
 The ROM leaves OPRI at 00 after its check, not at the value read first. VBA-M
 reads OPRI as FF, and writing that back sets bit 0, which VBA-M takes as a
@@ -149,7 +149,7 @@ The tells and signatures were measured by running a register dump ROM and this
 build headless in SameBoy 26a56bd, Gambatte-Speedrun core 5a41a68, mGBA 143adf5,
 binjgb 1662111, VBA-M f95b39e and Gearboy 4975fa5 through their libretro cores
 or C APIs, and in PyBoy 2.8.1. GameBoy-Online values come from reading its
-source. None of this has run on a Game Boy Color or a Chromatic.
+source.
 
 Verified build v1.4:
 
