@@ -14,7 +14,9 @@ on:
           - classicbubblebobble
           - hermano
           - legionofevil
+          - miriamoliver
           - picross2
+          - piecrust
           - roguecraft
       version:
         description: Version. Classic game, two numbers such as 1.1; modern game, the game's own version such as 1.000b
@@ -25,8 +27,8 @@ on:
 # A modern game's patch extends the game's own versioning. Every game in the
 # choice list above must be in one of these lists.
 env:
-  CLASSIC_GAMES: bubblebobble bubblebobble2 chessmaster classicbubblebobble picross2
-  MODERN_GAMES: hermano legionofevil roguecraft
+  CLASSIC_GAMES: bubblebobble bubblebobble2 chessmaster classicbubblebobble picross2 piecrust
+  MODERN_GAMES: hermano legionofevil miriamoliver roguecraft
 
 concurrency:
   group: release

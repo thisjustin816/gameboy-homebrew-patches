@@ -3,7 +3,8 @@
 Patches for Game Boy and Game Boy Color homebrew games: save systems the games
 shipped without, and fixes for bugs that never got patched.
 
-> The patches and their tools were developed with Claude. Link Sustain was
+> The two nonogram completion patches were developed with Codex. The other
+> patches and their tools were developed with Claude. Link Sustain was
 > developed with Codex, and its screens were redesigned with Claude. Platform
 > Detect was developed with Codex and extended with Claude. Each README says how it was tested.
 
@@ -19,6 +20,8 @@ instead of an IPS file.
 
 | Game | Folder | What the patch does |
 |---|---|---|
+| Piecrust | [`piecrust/`](piecrust/) | Accepts every solution that matches the clues on all 60 grids and shows the original picture after you solve one. |
+| The Corpse of Miriam Oliver | [`miriamoliver/`](miriamoliver/) | Lets you continue the story with either correct solution to the second puzzle. |
 | Hermano / Hermano (ModRetro) | [`hermano/`](hermano/) | Adds a battery save. The game saves during play, and **B** on the title screen resumes. Covers the original release and the ModRetro Chromatic release. |
 | Roguecraft GB | [`roguecraft/`](roguecraft/) | Saves a run to resume later: arriving on each floor saves it, and START GAME offers **RESUME GAME**. Also fixes the chest count on the end screen, chests that could be opened twice, and enemies that go invisible after the mini-map closes. The title screen reads `v1.000b`, and the RESUME GAME menu clears the title's menu away while it's up. |
 | Bubble Bobble | [`bubblebobble/`](bubblebobble/) | Draws the floor tiles the game can drop while a round scrolls. Also adds a saved password: each round is saved when it starts, and the PASSWORD screen opens with the saved round's password filled in. A second patch adds full color on a Game Boy Color, and draws whole bubbles instead of half of each in turn. |
@@ -92,7 +95,7 @@ the ROM.
 
 ## Building a patch
 
-Each folder has the assembly source, the patch script and a test script. Only
+Each game has patch source and a test script. Piecrust also needs RGBDS. For the example below, only
 Python 3 and the [shared scripts](#shared-scripts) are needed to build:
 
 ```
