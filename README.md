@@ -3,7 +3,8 @@
 Patches for Game Boy and Game Boy Color homebrew games: save systems the games
 shipped without, and fixes for bugs that never got patched.
 
-> The two nonogram completion patches were developed with Codex. The other
+> The two nonogram completion patches were developed with Codex. The Catrap
+> builder and verification scripts were adapted with Codex. The other
 > patches and their tools were developed with Claude. Link Sustain was
 > developed with Codex, and its screens were redesigned with Claude. Platform
 > Detect was developed with Codex and extended with Claude. Each README says how it was tested.
@@ -20,6 +21,7 @@ instead of an IPS file.
 
 | Game | Folder | What the patch does |
 |---|---|---|
+| Catrap | [`catrap/`](catrap/) | Saves campaign progress when you clear a round or enter a valid campaign password. Also fixes two editor password bugs. |
 | Piecrust | [`piecrust/`](piecrust/) | Accepts every solution that matches the clues on all 60 grids and shows the original picture after you solve one. |
 | The Corpse of Miriam Oliver | [`miriamoliver/`](miriamoliver/) | Lets you continue the story with either correct solution to the second puzzle. |
 | Hermano / Hermano (ModRetro) | [`hermano/`](hermano/) | Adds a battery save. The game saves during play, and **B** on the title screen resumes. Covers the original release and the ModRetro Chromatic release. |
@@ -95,7 +97,7 @@ the ROM.
 
 ## Building a patch
 
-Each game has patch source and a test script. Piecrust also needs RGBDS. For the example below, only
+Each game has patch source and a test script. Catrap and Piecrust also need RGBDS. For the example below, only
 Python 3 and the [shared scripts](#shared-scripts) are needed to build:
 
 ```
