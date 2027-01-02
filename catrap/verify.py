@@ -29,6 +29,12 @@ def check_assembly():
         i += 5 + size
 
     code, symbols = patch.assemble()
+    # Only the title block leaves unused room. IPS records can bridge short
+    # unchanged gaps, so they do not define the assembled address ranges.
+    expected = set()
+    for name, (start, end, _) in patch.ROOM.items():
+        expected.update(range(start, 0x1769 if name == "title" else end))
+    check(code.keys() == expected, "Unexpected assembly coverage")
     for address, old, new, _ in patch.hooks(symbols):
         for j, (before, after) in enumerate(zip(bytes.fromhex(old), new)):
             check(records.get(address+j, before) == after, "Hook mismatch")
@@ -63,7 +69,7 @@ class Game:
         self.press("a", wait)
 
     def save(self):
-        return bytes(self.m[0, 0xA000:0xC000])
+        return bytes(self.m[0, address] for address in range(0xA000, 0xC000))
 
     def progress(self):
         return self.m[0xFFA3] + 1, self.m[0xD55B]
@@ -120,6 +126,25 @@ def game(data, save=None):
         emulator.stop(save=False)
 
 
+def check_recovery(data, saved):
+    # With zero progress and index 100 the second sum equals the magic
+    # byte. Reusing the zero flag here used to loop forever at startup.
+    invalid = bytes([0xC7]) + bytes(101) + bytes([100, 0x09, 0xC7])
+    ram = bytearray(saved)
+    ram[:len(invalid)] = invalid
+    with game(data, bytes(ram)) as g:
+        check(g.progress() == (2, 1) and g.save() == saved, "Backup recovery failed")
+
+    ram[0x100:0x100 + len(invalid)] = invalid
+    with game(data, bytes(ram)) as g:
+        check(g.progress() == (1, 0) and g.save() == ram, "Invalid copies loaded")
+        # A stuck boot loop also leaves empty progress. Prove the menu works.
+        g.clear()
+        repaired = g.save()
+    with game(data, repaired) as g:
+        check(g.progress() == (2, 1), "Could not save after rejecting both copies")
+
+
 def play(data, patched):
     with game(data) as g:
         g.clear()
@@ -136,6 +161,7 @@ def play(data, patched):
             reset = g.save()
 
     if patched:
+        check_recovery(data, saved)
         for ram, want in ((saved, (2, 1)), (reset, (1, 0))):
             with game(data, ram) as g:
                 check(g.progress() == want, "Wrong progress on cold boot")

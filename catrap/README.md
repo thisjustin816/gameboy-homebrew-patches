@@ -55,9 +55,11 @@ The patch was tested in PyBoy and the SameBoy bridge used by Press Any.
 Tests covered 742 cold restarts during saves, 127 malformed editor codes and
 126 valid codes from the original game. The tests entered 123 valid codes
 through the controls. Three synthetic codes exceeded the input limit and
-were tested directly in the input buffer. A player also confirmed the patch
-worked on an EverDrive. Testing didn't cover a full 100-round playthrough
-or multicart compatibility.
+were tested directly in the input buffer.
+
+The corrected startup check has only run in emulation.
+A player tested an earlier build on an EverDrive. Testing did not cover a
+full 100-round playthrough
 
 Catrap is the USA Game Boy release of Pitman, published by Asmik.
 This unofficial patch is by thisJUSTin816.

@@ -14,8 +14,8 @@ from common.roms import read_rom
 
 MD5 = "5a75fe8de54e4cbd09cae23f050f6965"
 STOCK = "e796fd4a0f61733b123332b4ec1bed1955dbd4e63a292d0f7703f11c3d23883a"
-OUTPUT = "e6a99e3646e5a232d12e20472a6ea9bf13f0cc12702802d65d2d284b5b1fad5f"
-IPS_SHA = "513f15c088b3c6cb7021a637f828bbcbac579c0efc7b2ced929695589516c5da"
+OUTPUT = "48688819280e858119dec4255aacec9f684db913af3a508c04d2dbc23c13d111"
+IPS_SHA = "4536cde2646d7ea3b9115646586c45f3740dde7ea6c320b6488ce1c78e9f218c"
 
 # Each block: where, and the SHA-256 or the single byte value of the stock
 # bytes it may use.

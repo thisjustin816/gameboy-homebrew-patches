@@ -53,8 +53,8 @@ PasswordTaken:
 SECTION "start", ROM0[$0049]
 CheckRound:
     ld l, $66
-    ld a, [hl]
-    cp 100
+    ld a, 99
+    cp [hl]                     ; invalid indices set carry and clear Z for .bad
     ld l, b
     ret
 
@@ -99,7 +99,7 @@ Boot:
     cp d
     jr nz, .bad
     call CheckRound
-    jr nc, .bad
+    jr c, .bad
     ld a, [hl]
     cp MAGIC
     jr nz, .bad
