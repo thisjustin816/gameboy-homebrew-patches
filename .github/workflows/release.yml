@@ -10,6 +10,7 @@ on:
         options:
           - bubblebobble
           - bubblebobble2
+          - catrap
           - chessmaster
           - classicbubblebobble
           - hermano
@@ -27,7 +28,7 @@ on:
 # A modern game's patch extends the game's own versioning. Every game in the
 # choice list above must be in one of these lists.
 env:
-  CLASSIC_GAMES: bubblebobble bubblebobble2 chessmaster classicbubblebobble picross2 piecrust
+  CLASSIC_GAMES: bubblebobble bubblebobble2 catrap chessmaster classicbubblebobble picross2 piecrust
   MODERN_GAMES: hermano legionofevil miriamoliver roguecraft
 
 concurrency:
