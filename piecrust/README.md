@@ -3,6 +3,8 @@
 Fourteen of Piecrust's 60 grids have more than one solution. This patch
 accepts any fill that matches every row and column clue. You still see the
 original picture and its name when you finish, even if your fill looks different.
+Keep an unmodified copy for [RetroAchievements](https://retroachievements.org/game/16386/hashes).
+The set currently recognizes only the original ROM.
 
 [JARVIK7's Piecrust](https://www.gamebrew.org/wiki/Piecrust_GB) is a Game Boy
 Color puzzle game. This unofficial patch leaves the pictures and clues alone.

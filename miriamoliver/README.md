@@ -3,13 +3,14 @@
 The second puzzle in The Corpse of Miriam Oliver has two correct solutions.
 This patch lets you continue the story with either one. The grid keeps the
 picture you drew while the game confirms your answer.
+Use the Game Boy download with the exact md5 below. The Pocket file is unsupported.
 
 [Ubersmake's original game](https://ubersmake.itch.io/the-corpse-of-miriam-oliver)
 contains four puzzles. This unofficial patch leaves the story, clues and other
 three puzzles unchanged. Press **A** to mark a square, **Start** to check the
 answer and **Select** to reset the grid. You still can't erase a single mark.
 
-- Game: The Corpse of Miriam Oliver (Game Boy Color), 256 KB
+- Game: The Corpse of Miriam Oliver (Game Boy download), 256 KB
 - Stock md5: `ddb643736022ede21f2f18760030a60c`
 
 | Patch | What it does | ROM md5 after patching |
