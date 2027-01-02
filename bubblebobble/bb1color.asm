@@ -430,15 +430,16 @@ ENDR
     jr c,.round
     ld a,99
 .round:
-    rrca
-    rrca
-    rrca
-    and $1F
     ld hl,BLOCK_COLORS
     add l
     ld l,a
-    ld l,[hl]
-    ld h,HIGH(BLOCK_COLORS)
+    ld l,[hl]                    ; the round's palette
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,BLOCK_PALETTES
+    add hl,de
     ld d,1
     call shaded
     pop hl
