@@ -12,17 +12,11 @@ Boy Color.
 | Patch | What it does | ROM md5 after patching |
 |---|---|---|
 | `BubbleBobble2-tearfix-savedpassword.ips` | The tearing fix, the pause fix and the saved password: each stage is saved when it starts, and the PASSWORD screen opens with the saved stage's password filled in. The ROM grows to 256 KB and the header says MBC1+RAM+BATTERY with 8 KB of RAM. | `e63eddf4fe4310050df158dac36a3276` |
-| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `6659eba14b6ed6dc66cbc630c53f11df` |
+| `BubbleBobble2-color-tearfix-savedpassword.ips` | All of the above, and full color on a Game Boy Color. | `e248d24ce9f46dc25ac44026cb144b34` |
 
 Apply one of them, not both. They use the same save.
 
-## Versions
-
-- **v1.4:** in the color patch, some scenery and food had colors that didn't fit what they show. The treetops of the first 20 stages look like Classic Bubble Bobble's, with yellow and orange flowers, where they were the blue of a sky and hid the bubbles. The castle stands in an evening glow with cream clouds, the cave's spikes have one color, and the bananas, lemon and corn are yellow. The other patch is unchanged. Saves still work.
-- **v1.3:** the color patch puts overlapping sprites in the right order in the busiest frames too. The other patch is unchanged. Saves still work.
-- **v1.2:** adds the pause fix and the color patch. Saves from v1.0 and v1.1 still work.
-- **v1.1:** one patch with the tearing fix and the saved password. The IPS is byte for byte the one v1.0 shipped as the save patch, so a ROM made from it is unchanged. Only the tearing-only patch is gone.
-- **v1.0:** the first release, two patches: the tearing fix alone, and the tearing fix with the saved password.
+[Version history](CHANGELOG.md)
 
 ## What was wrong
 
@@ -130,9 +124,10 @@ bank). The SRAM is enabled only while `save_stage` and `pf_begin` use it.
 ## Color
 
 On a Game Boy Color, everything is in full color: eight palettes for the
-sprites, and eight for each world's background. The colors are the ones Classic
-Bubble Bobble uses. The art is the original's, apart from Mighta's dark face. On
-a Game Boy, the game stays in its four shades.
+sprites, and eight for each world's background. The scenery adapts Classic
+Bubble Bobble's colors to the backgrounds around the spikes and platforms.
+The art is the original's, apart from Mighta's dark face. On a Game Boy,
+the game stays in its four shades.
 
 **Speed.** The original slows down when a lot is going on, because its logic then
 needs more than one frame. The color patch runs the processor at double speed,

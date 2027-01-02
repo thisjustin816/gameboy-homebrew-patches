@@ -1,7 +1,7 @@
 """Part 2's palettes, and which of them each of its tiles uses.
 
-A tile's palette goes with its graphics, so it is listed by where the graphics are in the ROM. The colors are the ones Classic
-Bubble Bobble uses. Pieces of one background share a color where their tiles meet."""
+A tile's palette goes with its graphics, so it is listed by where the graphics are in the ROM. The scenery adapts Classic
+Bubble Bobble's colors so adjacent tiles can share a shade where they meet."""
 
 import bb2title
 from palettes import BLACK, WHITE, color, tiles
@@ -25,7 +25,10 @@ HEART = (WHITE, (255, 90, 107), (214, 0, 49), BLACK)
 BUBBLE = (WHITE, (123, 206, 255), (0, 107, 231), (0, 0, 41))
 TEXT = (WHITE, (255, 189, 0), (206, 123, 0), BLACK)
 LIFE = (WHITE, (0, 165, 82), (0, 165, 82), BLACK)        # text in the stages, and the dragon beside the lives left
-LEAF, NIGHT, CAVE, WALL = (41, 123, 66), (82, 82, 107), (49, 82, 107), (66, 107, 132)
+LEAF, NIGHT, CAVE = (33, 99, 49), (82, 82, 107), (25, 82, 90)
+POOL = (41, 148, 173)                                    # the shade of the water and of the stones beside it
+STONE, WALL, DARK = (222, 206, 189), (90, 90, 90), (49, 49, 49)
+BLUE_WALL = (66, 107, 132)
 SETS = {
     "forest": (((222, 156, 255), (255, 0, 181), (123, 8, 239), (82, 0, 0)),
                ((255, 255, 0), (41, 214, 255), (255, 123, 0), (82, 0, 0)),
@@ -36,26 +39,26 @@ SETS = {
                ((198, 255, 198), (107, 247, 82), (24, 165, 123), (0, 82, 41)),
                ((255, 247, 140), (115, 115, 165), NIGHT, (41, 0, 41)),
                ((255, 239, 189), (189, 165, 206), NIGHT, BLACK),
-               ((255, 239, 189), (148, 115, 148), WHITE, BLACK)),
+               ((255, 239, 189), (132, 132, 132), NIGHT, BLACK)),
     "cave": (((222, 156, 255), (255, 41, 198), (123, 8, 239), (82, 0, 0)),
              ((165, 132, 239), (123, 90, 198), (82, 49, 156), (41, 8, 115)),
-             ((148, 189, 214), (107, 148, 173), CAVE, (24, 57, 82)),
-             ((255, 206, 41), (231, 156, 49), CAVE, (0, 41, 66)),
-             ((41, 214, 255), (66, 140, 247), CAVE, (0, 41, 66))),
-    "dungeon": (((148, 189, 214), (255, 206, 255), (165, 82, 206), (82, 0, 123)),
+             ((148, 206, 214), POOL, CAVE, (24, 57, 82)),
+             ((255, 206, 41), (148, 74, 24), CAVE, (0, 41, 66)),
+             ((41, 214, 255), POOL, CAVE, (0, 41, 66))),
+    "dungeon": ((STONE, (255, 206, 255), (165, 82, 206), (82, 0, 123)),
                 ((255, 189, 214), (206, 107, 132), (165, 66, 82), (99, 16, 57)),
-                ((148, 189, 214), (107, 148, 173), WALL, (24, 57, 82)),
-                ((255, 206, 41), (231, 156, 49), WALL, (0, 41, 66)),
-                ((148, 189, 214), (206, 107, 132), WALL, (0, 41, 66))),
+                (STONE, (181, 165, 148), WALL, DARK),
+                ((255, 206, 41), (231, 156, 49), WALL, DARK),
+                (STONE, (206, 107, 132), WALL, DARK)),
     "title": bb2title.PALETTES,
     "bonus": (((222, 156, 255), (255, 0, 181), (123, 8, 239), (82, 0, 0)),
               (WHITE, (107, 247, 82), (24, 165, 123), (0, 82, 41)),
               (WHITE, (255, 90, 107), (214, 0, 49), BLACK),
               (WHITE, (255, 189, 0), (206, 123, 0), BLACK),
-              (WHITE, (107, 148, 173), WALL, (24, 57, 82))),
+              (WHITE, (107, 148, 173), BLUE_WALL, (24, 57, 82))),
     "maker": ((WHITE, (123, 165, 255), (0, 41, 214), (0, 0, 41)),) * 5,
     "story": ((WHITE, (206, 140, 115), (140, 99, 57), (41, 0, 0)),
-              *((WHITE, (107, 148, 173), WALL, (24, 57, 82)),) * 4),
+              *((WHITE, (107, 148, 173), BLUE_WALL, (24, 57, 82)),) * 4),
 }
 STAGES = ("forest", "castle", "cave", "dungeon")
 SET_NUMBER = {name: number for number, name in enumerate(SETS)}
@@ -71,11 +74,11 @@ BACKGROUNDS = (
     (4, 0x7F30, 0x00, "bonus", {0: "00-05", 1: "06-09"}),                       # the bonus room
     (7, 0x79FB, 0x00, None, {7: "00-3F"}),                                      # letters
     (4, 0x4380, 0x34, None, {7: "34-37"}),
-    (4, 0x4450, 0x01, "forest", {0: "01-1A", 3: "1B-30"}),
+    (4, 0x4450, 0x01, "forest", {0: "01-1A", 2: "1F,20,26,27", 3: "1C-1E,21-25,28-2C,2E-30", 4: "1B,2D"}),
     (4, 0x4750, 0x38, "forest", {1: "40,41,50,51", 2: "48,49,4B-4D,5A-5D", 3: "39,42-47,4A,4E,58,59,5E,5F", 4: "38,3A-3F,4F,52-57"}),
-    (4, 0x49D0, 0x01, "castle", {0: "01-0C,11-14", 1: "0D-10,15-1F", 3: "20-2C"}),
+    (4, 0x49D0, 0x01, "castle", {0: "01-0C,11-14", 1: "0D-10,15-1F", 3: "20-25,27-2B", 4: "26,2C"}),
     (4, 0x4C90, 0x40, "castle", {2: "48,49,4A-4C,5A-5C", 3: "44-47,54-57", 4: "40-43,4D-53,58,59,5D-5F"}),
-    (5, 0x4000, 0x01, "cave", {0: "01-07", 1: "08-0F", 3: "12-2B", 4: "10,11"}),
+    (5, 0x4000, 0x01, "cave", {0: "01-07", 1: "08-0F", 2: "25,26", 3: "15,16,27,29-2B", 4: "10-14,17-24,28"}),
     (5, 0x42B0, 0x3E, "cave", {2: "3E-44,50-54", 3: "46-4F,57-5F", 4: "45,55,56"}),
     (5, 0x44D0, 0x01, "dungeon", {0: "01", 1: "02-06,08-15", 2: "07,16-2F"}),
     (5, 0x47C0, 0x38, "dungeon", {2: "40-49,58", 3: "38-3F", 4: "4A-57,59-5F"}),
