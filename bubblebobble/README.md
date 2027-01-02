@@ -15,7 +15,7 @@ color for the Game Boy Color, and whole bubbles.
 
 Apply one of them, not both. They use the same save.
 
-[Version history](CHANGELOG.md)
+Color patch v1.3 · [Version history](CHANGELOG.md)
 
 ## The missing tile fix
 
