@@ -16,7 +16,7 @@ Boy Color.
 
 Apply one of them, not both. They use the same save.
 
-[Version history](CHANGELOG.md)
+Color patch v1.5 · [Version history](CHANGELOG.md)
 
 ## What was wrong
 
